@@ -1,7 +1,7 @@
 import tseslint from "typescript-eslint";
 
 export default tseslint.config({
-  files: ["**/Widget.tsx"],
+  files: ["**/Widget.tsx", "**/__fixtures__/*.tsx"],
   languageOptions: {
     parser: tseslint.parser,
     parserOptions: {
@@ -63,16 +63,8 @@ export default tseslint.config({
       "error",
       {
         allowIndirect: false,
-        message:
-          "eval is forbidden — it bypasses static QC and breaks the sandbox.",
       },
     ],
-    "no-new-func": [
-      "error",
-      {
-        message:
-          "new Function is forbidden — it bypasses static QC and breaks the sandbox.",
-      },
-    ],
+    "no-new-func": "error",
   },
 });

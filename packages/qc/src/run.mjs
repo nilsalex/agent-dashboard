@@ -16,9 +16,16 @@ if (!existsSync(target)) {
   process.exit(2);
 }
 
+// Base path for ESLint's flat config: the workspace root, so the `files`
+// globs in eslint.config.js (e.g. `**/Widget.tsx`, `**/__fixtures__/*.tsx`)
+// can match both the agent surface under widget-skeleton/ and the fixtures
+// under packages/qc/__fixtures__/. With `cwd` at the package or src level,
+// those targets fall "outside of base path" and are silently ignored.
+const cwd = resolve(here, "../../..");
+
 const eslint = new ESLint({
-  cwd: here,
-  // Resolve the flat config by walking up from the package root.
+  cwd,
+  // Resolve the flat config explicitly — it lives at the package root.
   overrideConfigFile: resolve(here, "../eslint.config.js"),
 });
 
