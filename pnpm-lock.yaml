@@ -11,9 +11,21 @@ importers:
       '@playwright/test':
         specifier: 1.61.0
         version: 1.61.0
+      '@vitejs/plugin-react':
+        specifier: 6.0.2
+        version: 6.0.2(vite@8.0.16(jiti@1.21.7))
+      autoprefixer:
+        specifier: 10.5.0
+        version: 10.5.0(postcss@8.5.15)
+      tailwindcss:
+        specifier: 3.4.19
+        version: 3.4.19
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+      vite:
+        specifier: 8.0.16
+        version: 8.0.16(jiti@1.21.7)
 
   packages/runtime:
     devDependencies:
@@ -29,6 +41,34 @@ importers:
       react-dom:
         specifier: 19.2.7
         version: 19.2.7(react@19.2.7)
+
+  packages/shell:
+    dependencies:
+      '@agent-dashboard/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@agent-dashboard/widget-skeleton':
+        specifier: workspace:*
+        version: link:../widget-skeleton
+    devDependencies:
+      '@types/react':
+        specifier: 19.2.7
+        version: 19.2.7
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.7)
+      '@vitejs/plugin-react':
+        specifier: 6.0.2
+        version: 6.0.2(vite@8.0.16(jiti@1.21.7))
+      react:
+        specifier: 19.2.7
+        version: 19.2.7
+      react-dom:
+        specifier: 19.2.7
+        version: 19.2.7(react@19.2.7)
+      vite:
+        specifier: 8.0.16
+        version: 8.0.16(jiti@1.21.7)
 
   packages/widget-skeleton:
     dependencies:
@@ -1313,7 +1353,7 @@ snapshots:
       normalize-path: 3.0.0
       readdirp: 3.6.0
     optionalDependencies:
-      fsevents: 2.3.2
+      fsevents: 2.3.3
 
   class-variance-authority@0.7.1:
     dependencies:
