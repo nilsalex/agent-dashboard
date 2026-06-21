@@ -7,8 +7,8 @@
 ## Context
 
 Slice 1 (`2026-06-21-widget-runtime-skeleton-design.md`) established the three
-contracts every later subsystem depends on: `HostSDK`, the `{js, css, manifest}`
-artifact, and the Playwright QC harness. That harness is **functional** — it
+contracts every later subsystem depends on: `HostSDK`, the `{js, manifest}`
+artifact (CSS inlined into `js`), and the Playwright QC harness. That harness is **functional** — it
 catches widgets that render broken, leak portals to `body`, throw console
 errors, etc.
 
@@ -41,7 +41,10 @@ This slice adds that static layer.
   host-owned `components/ui/*`) cover legitimate overlay needs. An agent who
   needs overlays uses shadcn; direct `createPortal` is a misuse signal.
 - Linting host-owned files (`entry.tsx`, `globals.css`, `components/ui/*`,
-  `lib/utils.ts`). They are constant, host-owned, never touched by the agent.
+  `lib/utils.ts`). They are constant, host-owned, and never part of the agent's
+  handoff — the agent's code output is a single `Widget.tsx` (DESIGN §8), dropped
+  into the fixed skeleton by the orchestrator. So scoping QC to `Widget.tsx` isn't
+  a trust-the-glob shortcut; it lints the only code file the handoff carries.
 - Custom AST plugins. ESLint's `no-restricted-*` covers every DESIGN rule.
 - Wiring QC into a build pipeline or agent container. Future slice.
 - Type-aware rules via `typescript-eslint`'s type checker. Pure AST rules

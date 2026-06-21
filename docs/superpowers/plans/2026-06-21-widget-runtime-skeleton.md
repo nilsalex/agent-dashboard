@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the host-owned widget runtime (custom element + open shadow DOM + Host SDK), a fixed widget skeleton that builds a hand-written weather widget into a `{js, css, manifest}` artifact, a dev shell showing live Open-Meteo data, and a Playwright QC harness proving shadow-DOM isolation.
+**Goal:** Build the host-owned widget runtime (custom element + open shadow DOM + Host SDK), a fixed widget skeleton that builds a hand-written weather widget into a `{js, manifest}` artifact (CSS inlined into `js`), a dev shell showing live Open-Meteo data, and a Playwright QC harness proving shadow-DOM isolation.
 
 **Architecture:** A pnpm workspace with three packages. `runtime` owns the `<ai-widget>` custom element, shadow root, `adoptedStyleSheets`, portal context, and the `HostSDK` interface (the constant contract). `widget-skeleton` is the fixed project an agent later drops `Widget.tsx`/`manifest.json` into; it builds via Vite library mode (React bundled, IIFE) emitting `widget.js` (CSS inlined as a string via `?inline`) plus a copied `manifest.json`. `shell` loads that artifact and injects a real Open-Meteo-backed SDK. `e2e/` (Playwright) loads the same artifact, injects a deterministic mock SDK, and asserts render/styles/overlay-isolation.
 

@@ -18,8 +18,8 @@ depends on, so future work is additive rather than a rewrite:
 1. The `HostSDK` interface — the design's critical invariant (§5, §9). Browser-
    backed now; `postMessage`-backed inside a sandboxed iframe later. Widgets
    never change.
-2. The `{js, css, manifest}` artifact shape — what the agent produces, the
-   uploader pushes, and the shell loads.
+2. The `{js, manifest}` artifact shape (CSS inlined into `js`) — what the agent
+   produces, the uploader pushes, and the shell loads.
 3. The Playwright QC harness — runs locally now against a hand-written widget;
    later baked into the agent container against agent-generated widgets.
 
@@ -96,7 +96,7 @@ agent-dashboard/
 │  │  │  ├─ globals.css         # host-owned: @tailwind + shadcn tokens on :host
 │  │  │  └─ components/ui/*     # host-owned: patched shadcn (Dialog, Button, Card)
 │  │  ├─ tailwind.config.ts     # host-owned
-│  │  ├─ vite.config.ts         # host-owned: library build → {js, css}
+│  │  ├─ vite.config.ts         # host-owned: library build → widget.js (CSS inlined)
 │  │  └─ package.json
 │  └─ shell/                    # dev app shell
 │     ├─ index.html
@@ -287,22 +287,21 @@ renders temperature / wind / condition in a shadcn `Card`, with a `Dialog` for
 
 ### Skeleton: `vite.config.ts` (build → artifact)
 
-Vite library mode, IIFE format, React bundled in. Emits `dist/widget.js` and
-`dist/widget.css`; `manifest.json` is copied alongside so `dist/` is the
-`{js, css, manifest}` artifact.
+Vite library mode, IIFE format, React bundled in. Emits a single `dist/widget.js`
+with the compiled Tailwind CSS inlined as a string; `manifest.json` is copied
+alongside so `dist/` is the `{js, manifest}` artifact.
 
 ```
 dist/
-├─ widget.js        # IIFE, exposes register(host); React bundled
-├─ widget.css       # compiled Tailwind
+├─ widget.js        # IIFE, exposes register(host); React bundled; Tailwind CSS inlined as a string
 └─ manifest.json
 ```
 
-**CSS dual-emit:** the runtime needs CSS as a string for `adoptedStyleSheets`;
-the artifact contract wants a separate `widget.css` file (for the future
-uploader). Resolution: emit a separate `widget.css` for the contract, and the
-`?inline` import carries the same CSS into the bundle as a string for
-`adoptedStyleSheets`. Both satisfied.
+**CSS inlined, not a separate file:** the runtime needs CSS as a string for
+`adoptedStyleSheets`. The `?inline` import in `entry.tsx` carries the compiled
+Tailwind into the bundle as that string, so `widget.js` is fully self-contained.
+No separate `widget.css` is emitted — the artifact is just `{js, manifest}`, and
+the future uploader pushes those two files only.
 
 ## Shell (dev)
 
@@ -310,13 +309,13 @@ uploader). Resolution: emit a separate `widget.css` for the contract, and the
 - Builds the real `HostSDK`; `weather.getCurrent({ lat, lon })` calls Open-Meteo:
   `https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,wind_speed_10m,weather_code`
   (no API key).
-- Loads the built artifact (`widget.js` + `widget.css`), reads CSS into a string,
-  calls the bundle's `register(realHost)`, places `<ai-widget>` on the page.
+- Loads the built artifact (`widget.js`, CSS already inlined), calls the bundle's
+  `register(realHost)`, places `<ai-widget>` on the page.
 - Minimal chrome (title + widget). Seed for the future dashboard.
 
 ## QC harness (Playwright)
 
-- `harness.html` — loads the same `widget.js`/`widget.css`, calls
+- `harness.html` — loads the same `widget.js` (CSS inlined), calls
   `register(mockHost)`.
 - `mock-sdk.ts` — deterministic `HostSDK`; `weather.getCurrent` returns fixed
   data, e.g. `{ location: "Test City", temperatureC: 21, windSpeedKmh: 12,
@@ -378,11 +377,11 @@ breaking).
 | `:host` token scoping vs. shadcn's `:root` defaults | globals.css; verified by computed-style assertion |
 | React 19 `createRoot` into shadow event delegation | exercised by the Dialog click test |
 | Vite library IIFE bundling React (no double-React) | build + render test |
-| CSS reaching `adoptedStyleSheets` as string vs. file | dual-emit; computed-style test confirms |
+| CSS reaching `adoptedStyleSheets` as an inlined string | `?inline` import; computed-style test confirms |
 
 ## Verification steps
 
-1. `pnpm --filter widget-skeleton build` → `dist/{widget.js, widget.css, manifest.json}`.
+1. `pnpm --filter widget-skeleton build` → `dist/{widget.js, manifest.json}` (CSS inlined in `widget.js`).
 2. `pnpm --filter shell dev` → browser shows weather card with live Open-Meteo
    data and a working Dialog.
 3. `pnpm playwright test` → all assertions green.

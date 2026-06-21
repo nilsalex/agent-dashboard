@@ -28,7 +28,7 @@ Treat the agent as adversarial; the socket is its entire window out:
 - Run Chromium `--no-sandbox` (the container/runtime *is* the sandbox) — but **validate under the chosen k8s RuntimeClass early**; this is the likeliest surprise.
 
 ### 11.6 Artifact handoff (no network!)
-Verified `{js, css, manifest}` leaves the agent via a **shared scratch volume**, never a network call. The socket is for **LLM egress only**; artifact extraction is filesystem-based (see §12.4).
+Verified `{js, manifest}` (CSS inlined into `js`) leaves the agent via a **shared scratch volume**, never a network call. The socket is for **LLM egress only**; artifact extraction is filesystem-based (see §12.4).
 
 ### 11.7 Offline integrity
 Fully self-contained image: pinned/vendored `node_modules`, pre-baked browsers, fixed skeleton. `--network none` (Docker) / deny-all policy (k8s) is itself the **test that the offline story is complete** — anything missing fails hard.
@@ -118,7 +118,7 @@ spec:
 ```
 
 ### 12.4 Artifact extraction
-- Agent writes `{js, css, manifest}` to the `scratch` `emptyDir`.
+- Agent writes `{js, manifest}` (CSS inlined into `js`) to the `scratch` `emptyDir`.
 - A **trusted uploader sidecar** — egress allowed **only** to the object store (MinIO/S3), **not** the agent — reads `scratch` after the agent's main process exits and pushes the artifact to the **widget store**.
 - Agent itself stays network-dead. Avoid `kubectl exec`/cp extraction (added security weight).
 
@@ -139,7 +139,7 @@ graph TD
       PX["LLM proxy sidecar<br/>(sole egress)"]
       UP["Uploader sidecar<br/>(egress: object store only)"]
       AG -- "Unix socket (LLM)" --> PX
-      AG -- "scratch volume {js,css,manifest}" --> UP
+      AG -- "scratch volume {js,manifest} (CSS inlined)" --> UP
     end
     PX -->|FQDN-allowlisted egress| LLM[(LLM provider)]
     UP -->|artifact| STORE[(Widget store / object storage)]

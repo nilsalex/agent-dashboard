@@ -17,7 +17,7 @@ graph TD
     QC -->|pass| B[Build: Vite + Tailwind]
     B --> PW[Playwright verification]
     PW -->|console errors / leaks / fail| AG
-    PW -->|pass| ART["Artifact: {js, css, manifest}"]
+    PW -->|pass| ART["Artifact: {js, manifest} (CSS inlined in js)"]
     SH[App shell] --> WC[Generic custom-element wrapper]
     WC --> ART
     WC --> SDK[Host SDK injected as props/context]
@@ -48,7 +48,7 @@ The smaller the agent's surface, the higher the generation reliability. The agen
 
 ### 3.3 Tailwind
 - Compiled **per widget**, content-scanned over widget source → small CSS string (few KB).
-- Injected into the shadow root via **`adoptedStyleSheets`**.
+- **Inlined into `widget.js` as a string** (via a `?inline` import) and injected into the shadow root via **`adoptedStyleSheets`** at runtime. No separate `widget.css` file is emitted.
 - Theme tokens declared on **`:host`** (not `:root`), so widgets are self-contained and per-widget themeable.
 
 ### 3.4 Wrapper (host-owned, constant)
@@ -160,9 +160,9 @@ Agent must build **fully offline**:
 
 ## 8. Authoring Contract (what the agent produces)
 
-- `Widget.tsx` — single entry React component, plain React + TS + Tailwind classes.
-- `manifest.json` — name, inputs (props), emitted events, required SDK capabilities.
-- Constraints: no browser globals (use `host` SDK); overlays via shadcn (auto in-shadow); no `document.body` portals; render in-tree.
+- **`Widget.tsx` is the agent's entire code output — a single file, nothing else.** It is a plain React component (React + TS + Tailwind classes). The agent never writes, edits, or sees `entry.tsx`, `components/ui/*`, the build config, or the bundle; the orchestrator drops the one `Widget.tsx` into the fixed skeleton and builds it. The single-file handoff makes "the agent only touched the allowed surface" structural, not a convention QC has to police.
+- `manifest.json` — accompanying metadata (name, inputs (props), emitted events, required SDK capabilities), not code. It rides alongside `Widget.tsx` but does not go through the build/code-QC path.
+- Constraints (on `Widget.tsx`): no browser globals (use `host` SDK); overlays via shadcn (auto in-shadow); no `document.body` portals; render in-tree.
 
 ## 9. Security Posture & Upgrade Path
 
