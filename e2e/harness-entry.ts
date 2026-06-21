@@ -1,7 +1,12 @@
-import { register } from "@agent-dashboard/widget-skeleton/src/entry";
 import { createMockSdk } from "./mock-sdk";
 
-register(createMockSdk());
+declare global {
+  interface Window {
+    AiWidgetBundle: { register: (host: unknown) => void };
+  }
+}
+
+window.AiWidgetBundle.register(createMockSdk());
 
 const el = document.createElement("ai-widget");
 document.getElementById("root")!.appendChild(el);

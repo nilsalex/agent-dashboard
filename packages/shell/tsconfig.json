@@ -1,8 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["vite/client"],
-    "paths": { "@/*": ["../widget-skeleton/src/*"] }
+    "types": ["vite/client"]
   },
   "include": ["src"]
 }
