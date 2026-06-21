@@ -11,18 +11,66 @@ export default tseslint.config({
   rules: {
     "no-restricted-globals": [
       "error",
-      "window",
-      "document",
-      "globalThis",
-      "self",
-      "top",
-      "parent",
-      "localStorage",
-      "sessionStorage",
-      "indexedDB",
-      "fetch",
-      "XMLHttpRequest",
-      "WebSocket",
+      {
+        name: "window",
+        message:
+          "window is forbidden — use host (host.weather, host.persistence, host.navigate, host.theme).",
+      },
+      {
+        name: "document",
+        message:
+          "document is forbidden — use host (host.weather, host.persistence, host.navigate, host.theme).",
+      },
+      {
+        name: "globalThis",
+        message:
+          "globalThis is forbidden — use host (host.weather, host.persistence, host.navigate, host.theme).",
+      },
+      {
+        name: "self",
+        message:
+          "self is forbidden — use host (host.weather, host.persistence, host.navigate, host.theme).",
+      },
+      {
+        name: "top",
+        message:
+          "top is forbidden — use host (host.weather, host.persistence, host.navigate, host.theme).",
+      },
+      {
+        name: "parent",
+        message:
+          "parent is forbidden — use host (host.weather, host.persistence, host.navigate, host.theme).",
+      },
+      {
+        name: "localStorage",
+        message:
+          "localStorage is forbidden — use host.persistence for storage.",
+      },
+      {
+        name: "sessionStorage",
+        message:
+          "sessionStorage is forbidden — use host.persistence for storage.",
+      },
+      {
+        name: "indexedDB",
+        message:
+          "indexedDB is forbidden — use host.persistence for storage.",
+      },
+      {
+        name: "fetch",
+        message:
+          "fetch is forbidden — use host for any network access (host.weather, etc.).",
+      },
+      {
+        name: "XMLHttpRequest",
+        message:
+          "XMLHttpRequest is forbidden — use host for any network access (host.weather, etc.).",
+      },
+      {
+        name: "WebSocket",
+        message:
+          "WebSocket is forbidden — use host for any network access (host.weather, etc.).",
+      },
       {
         name: "navigator",
         message:
