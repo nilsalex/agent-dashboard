@@ -1,0 +1,15 @@
+{
+  "name": "@agent-dashboard/qc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node __fixtures__/run.mjs",
+    "lint-widget": "node src/run.mjs ../widget-skeleton/src/Widget.tsx"
+  },
+  "devDependencies": {
+    "eslint": "9.39.4",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.61.1"
+  }
+}
