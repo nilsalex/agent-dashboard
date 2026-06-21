@@ -1,0 +1,14 @@
+{
+  "name": "agent-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:widget": "pnpm --filter @agent-dashboard/widget-skeleton build",
+    "dev:shell": "pnpm --filter @agent-dashboard/shell dev",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "@playwright/test": "1.61.0"
+  }
+}
