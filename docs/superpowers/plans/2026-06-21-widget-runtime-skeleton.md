@@ -4,7 +4,7 @@
 
 **Goal:** Build the host-owned widget runtime (custom element + open shadow DOM + Host SDK), a fixed widget skeleton that builds a hand-written weather widget into a `{js, css, manifest}` artifact, a dev shell showing live Open-Meteo data, and a Playwright QC harness proving shadow-DOM isolation.
 
-**Architecture:** A pnpm workspace with three packages. `runtime` owns the `<ai-widget>` custom element, shadow root, `adoptedStyleSheets`, portal context, and the `HostSDK` interface (the constant contract). `widget-skeleton` is the fixed project an agent later drops `Widget.tsx`/`manifest.json` into; it builds via Vite library mode (React bundled, IIFE) emitting `widget.js` + `widget.css`, plus a copied `manifest.json`. `shell` loads that artifact and injects a real Open-Meteo-backed SDK. `e2e/` (Playwright) loads the same artifact, injects a deterministic mock SDK, and asserts render/styles/overlay-isolation.
+**Architecture:** A pnpm workspace with three packages. `runtime` owns the `<ai-widget>` custom element, shadow root, `adoptedStyleSheets`, portal context, and the `HostSDK` interface (the constant contract). `widget-skeleton` is the fixed project an agent later drops `Widget.tsx`/`manifest.json` into; it builds via Vite library mode (React bundled, IIFE) emitting `widget.js` (CSS inlined as a string via `?inline`) plus a copied `manifest.json`. `shell` loads that artifact and injects a real Open-Meteo-backed SDK. `e2e/` (Playwright) loads the same artifact, injects a deterministic mock SDK, and asserts render/styles/overlay-isolation.
 
 **Tech Stack:** Node 24, pnpm 11, React 19.2.7, Vite 8.0.16 + @vitejs/plugin-react 6.0.2, Tailwind v3.4.19 + tailwindcss-animate, shadcn/ui (new-york, Dialog/Button/Card) + @radix-ui/react-dialog 1.1.17, Playwright 1.61.0, TypeScript 6.0.3. NixOS dev shell via existing `flake.nix` (provides `PLAYWRIGHT_BROWSERS_PATH`, `NIX_LD`).
 
@@ -34,7 +34,7 @@ agent-dashboard/
 │  ├─ widget-skeleton/
 │  │  ├─ package.json
 │  │  ├─ tsconfig.json
-│  │  ├─ vite.config.ts                 # library build → dist/widget.js + widget.css
+│  │  ├─ vite.config.ts                 # library build → dist/widget.js (CSS inlined)
 │  │  ├─ tailwind.config.ts
 │  │  ├─ postcss.config.js
 │  │  ├─ index.html                     # not used for build; aids local iteration
@@ -927,7 +927,7 @@ git commit -m "feat(widget-skeleton): sample weather Widget, manifest, entry"
 
 - [ ] **Step 1: Create `packages/widget-skeleton/vite.config.ts`**
 
-The build is a library exposing `register`. React is bundled (not external) so the artifact is self-contained. CSS is emitted as a separate `widget.css` AND made available as a string via the `?inline` import in `entry.tsx`.
+The build is a library exposing `register`. React is bundled (not external) so the artifact is self-contained. CSS is **always inlined** into `widget.js` as a string via the `?inline` import in `entry.tsx` (consumed by `CSSStyleSheet.replaceSync` at runtime). No separate `widget.css` file is emitted.
 
 ```ts
 import { defineConfig } from "vite";
@@ -948,13 +948,6 @@ export default defineConfig({
       formats: ["iife"],
       fileName: () => "widget.js",
     },
-    rollupOptions: {
-      output: {
-        assetFileNames: (asset) =>
-          asset.names?.[0]?.endsWith(".css") ? "widget.css" : "[name][extname]",
-      },
-    },
-    cssCodeSplit: false,
     emptyOutDir: true,
   },
 });
@@ -976,26 +969,26 @@ console.log("Copied manifest.json -> dist/manifest.json");
 - [ ] **Step 3: Build the artifact**
 
 Run: `pnpm --filter @agent-dashboard/widget-skeleton build`
-Expected: creates `packages/widget-skeleton/dist/widget.js`, `dist/widget.css`, `dist/manifest.json`. No build errors.
+Expected: creates `packages/widget-skeleton/dist/widget.js`, `dist/manifest.json`. No build errors. (CSS is inlined in `widget.js` as a string — no separate `widget.css`.)
 
 - [ ] **Step 4: Verify artifact contents**
 
 Run: `ls packages/widget-skeleton/dist`
-Expected: exactly `manifest.json  widget.css  widget.js`.
+Expected: exactly `manifest.json  widget.js`.
 
 Run: `node -e "const s=require('node:fs').readFileSync('packages/widget-skeleton/dist/widget.js','utf8'); if(!s.includes('register')) { console.error('register not exported'); process.exit(1);} console.log('OK: register present, '+s.length+' bytes')"`
 Expected: `OK: register present, ...`
 
-- [ ] **Step 5: Verify CSS has compiled Tailwind on :host**
+- [ ] **Step 5: Verify CSS (inlined in widget.js) has compiled Tailwind on :host**
 
-Run: `node -e "const s=require('node:fs').readFileSync('packages/widget-skeleton/dist/widget.css','utf8'); if(!s.includes(':host')) { console.error('no :host tokens'); process.exit(1);} console.log('OK: :host tokens present')"`
-Expected: `OK: :host tokens present`
+Run: `node -e "const s=require('node:fs').readFileSync('packages/widget-skeleton/dist/widget.js','utf8'); if(!s.includes(':host')) { console.error('no :host tokens in widget.js'); process.exit(1);} console.log('OK: :host tokens present in widget.js')"`
+Expected: `OK: :host tokens present in widget.js`
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add packages/widget-skeleton/vite.config.ts packages/widget-skeleton/scripts
-git commit -m "feat(widget-skeleton): vite library build producing {js,css,manifest} artifact"
+git commit -m "feat(widget-skeleton): vite library build producing {js,manifest} artifact (CSS inlined)"
 ```
 
 ---
