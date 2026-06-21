@@ -25,7 +25,7 @@ test.describe("weather widget runtime", () => {
     const bg = await card.evaluate(
       (el) => getComputedStyle(el as HTMLElement).backgroundColor
     );
-    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(bg).toBe("rgb(255, 255, 255)"); // bg-card → hsl(0 0% 100%)
   });
 
   test("opens overlay in-shadow without leaking to body, Esc closes", async ({

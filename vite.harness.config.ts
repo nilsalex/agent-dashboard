@@ -12,13 +12,17 @@ const widgetSrc = fileURLToPath(
   new URL("./packages/widget-skeleton/src", import.meta.url)
 );
 
-tailwindConfig.content = [`${widgetSrc}/**/*.{ts,tsx}`];
+const harnessTailwindConfig = {
+  ...tailwindConfig,
+  content: [`${widgetSrc}/**/*.{ts,tsx}`],
+};
 
 export default defineConfig({
   plugins: [react()],
+  define: { "process.env.NODE_ENV": '"production"' },
   css: {
     postcss: {
-      plugins: [tailwindcss(tailwindConfig), autoprefixer()],
+      plugins: [tailwindcss(harnessTailwindConfig), autoprefixer()],
     },
   },
   resolve: {
