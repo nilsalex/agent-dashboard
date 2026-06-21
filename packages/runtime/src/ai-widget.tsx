@@ -15,8 +15,14 @@ export function defineAiWidget(config: AiWidgetMountConfig): void {
   const tagName = config.tagName ?? "ai-widget";
 
   class AiWidget extends HTMLElement {
+    #shadow?: ShadowRoot;
+    #react?: ReturnType<typeof createRoot>;
+
     connectedCallback() {
+      if (this.#shadow) return;
+
       const root = this.attachShadow({ mode: "open" });
+      this.#shadow = root;
 
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(config.css);
@@ -28,13 +34,21 @@ export function defineAiWidget(config: AiWidgetMountConfig): void {
       root.append(appMount, portalMount);
 
       const Widget = config.Widget;
-      createRoot(appMount).render(
+      const reactRoot = createRoot(appMount);
+      this.#react = reactRoot;
+      reactRoot.render(
         <PortalContainerProvider value={portalMount}>
           <ErrorBoundary>
             <Widget host={config.host} />
           </ErrorBoundary>
         </PortalContainerProvider>
       );
+    }
+
+    disconnectedCallback() {
+      this.#react?.unmount();
+      this.#react = undefined;
+      this.#shadow = undefined;
     }
   }
 
