@@ -5,7 +5,9 @@
   "scripts": {
     "build:widget": "pnpm --filter @agent-dashboard/widget-skeleton build",
     "dev:shell": "pnpm --filter @agent-dashboard/shell dev",
-    "test:e2e": "playwright test"
+    "test:qc": "pnpm --filter @agent-dashboard/qc test",
+    "test:e2e": "playwright test",
+    "test": "pnpm test:qc && pnpm test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "1.61.0",
