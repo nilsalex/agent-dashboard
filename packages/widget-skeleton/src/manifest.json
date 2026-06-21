@@ -1,0 +1,6 @@
+{
+  "name": "weather-card",
+  "inputs": { "lat": "number", "lon": "number", "name": "string" },
+  "events": [],
+  "capabilities": ["weather"]
+}
