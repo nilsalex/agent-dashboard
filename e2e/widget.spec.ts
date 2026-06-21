@@ -39,6 +39,37 @@ test.describe("weather widget runtime", () => {
     await expect(host.locator('[role="dialog"]')).toBeHidden();
   });
 
+  test("does not leak Radix side effects into light DOM", async ({ page }) => {
+    const host = page.locator("ai-widget");
+    await host.locator('[data-testid="open-dialog"]').click();
+    await expect(host.locator('[role="dialog"]')).toBeVisible();
+
+    // No aria-hidden on body siblings (aria-hidden package: hideOthers)
+    await expect(page.locator("body > h1[aria-hidden='true']")).toHaveCount(0);
+
+    // No scroll-lock style injected into <head> (react-remove-scroll-bar)
+    await expect(
+      page.locator('head > style:has-text("with-scroll-bars-hidden")')
+    ).toHaveCount(0);
+
+    // No body[data-scroll-locked] attribute (react-remove-scroll)
+    await expect(page.locator("body[data-scroll-locked]")).toHaveCount(0);
+
+    // No body pointer-events: none (DismissableLayer disableOutsidePointerEvents)
+    const bodyPointerEvents = await page.evaluate(() =>
+      getComputedStyle(document.body).pointerEvents
+    );
+    expect(bodyPointerEvents).not.toBe("none");
+
+    // No focus guards injected into body (@radix-ui/react-focus-guards)
+    await expect(
+      page.locator("body > [data-radix-focus-guard]")
+    ).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(host.locator('[role="dialog"]')).toBeHidden();
+  });
+
   test("produces no console errors or uncaught exceptions", async ({ page }) => {
     const host = page.locator("ai-widget");
     await host.locator('[data-testid="open-dialog"]').click();

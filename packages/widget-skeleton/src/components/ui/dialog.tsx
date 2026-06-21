@@ -38,9 +38,27 @@ function DialogContent({
   children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  React.useEffect(() => {
+    // Radix's useFocusGuards unconditionally injects <span data-radix-focus-guard>
+    // into document.body, regardless of modal mode or portal target. In non-modal
+    // mode (used for shadow-DOM isolation) focus isn't trapped, so the guards
+    // serve no purpose — remove them from the light DOM.
+    const cleanup = () => {
+      document
+        .querySelectorAll("body > [data-radix-focus-guard]")
+        .forEach((el) => el.remove());
+    };
+    cleanup();
+    const observer = new MutationObserver(cleanup);
+    observer.observe(document.body, { childList: true });
+    return () => {
+      observer.disconnect();
+      cleanup();
+    };
+  }, []);
+
   return (
     <DialogPortal>
-      <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

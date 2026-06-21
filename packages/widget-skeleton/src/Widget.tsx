@@ -60,7 +60,7 @@ export default function Widget({ host }: { host: HostSDK }) {
             </div>
           )}
 
-          <Dialog>
+          <Dialog modal={false}>
             <DialogTrigger asChild>
               <Button data-testid="open-dialog" variant="outline">
                 Details
