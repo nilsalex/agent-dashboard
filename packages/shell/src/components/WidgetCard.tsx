@@ -17,12 +17,14 @@ export function WidgetCard({ widget }: { widget: WidgetRecord }) {
     const container = containerRef.current;
     if (!container) return;
 
+    let cancelled = false;
     let el: HTMLElement | null = null;
 
     const script = document.createElement("script");
     script.src = widgetJsUrl(widget.id);
 
     script.onload = () => {
+      if (cancelled) return;
       if (!window.AiWidgetBundle) return;
       window.AiWidgetBundle.register(sdk);
       el = document.createElement("ai-widget");
@@ -32,6 +34,7 @@ export function WidgetCard({ widget }: { widget: WidgetRecord }) {
     container.appendChild(script);
 
     return () => {
+      cancelled = true;
       if (el) container.removeChild(el);
       if (script.parentNode) script.parentNode.removeChild(script);
     };
