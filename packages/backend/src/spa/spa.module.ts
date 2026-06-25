@@ -5,8 +5,8 @@ import { join } from "node:path";
 @Module({
   imports: [
     ServeStaticModule.forRoot({
-      rootPath: join(__dirname, "../../shell/dist"),
-      exclude: ["/api/(.*)"],
+      rootPath: join(__dirname, "../../../shell/dist"),
+      exclude: ["/api/*path"],
     }),
   ],
 })
