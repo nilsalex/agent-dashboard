@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { widgetJsUrl, type WidgetRecord } from "../api";
 import { createOpenMeteoSdk } from "../open-meteo-sdk";
 
@@ -6,39 +6,35 @@ declare global {
   interface Window {
     AiWidgetBundle?: { register: (host: unknown) => void };
   }
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace React.JSX {
+    interface IntrinsicElements {
+      "ai-widget": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement>;
+    }
+  }
 }
 
 const sdk = createOpenMeteoSdk();
 
 export function WidgetCard({ widget }: { widget: WidgetRecord }) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    let cancelled = false;
-    let el: HTMLElement | null = null;
-
     const script = document.createElement("script");
     script.src = widgetJsUrl(widget.id);
-
     script.onload = () => {
-      if (cancelled) return;
-      if (!window.AiWidgetBundle) return;
-      window.AiWidgetBundle.register(sdk);
-      el = document.createElement("ai-widget");
-      container.appendChild(el);
+      window.AiWidgetBundle?.register(sdk);
+      setReady(true);
     };
-
-    container.appendChild(script);
-
+    document.head.appendChild(script);
     return () => {
-      cancelled = true;
-      if (el) container.removeChild(el);
-      if (script.parentNode) script.parentNode.removeChild(script);
+      script.remove();
     };
   }, [widget.id]);
 
-  return <div className="widget-card" ref={containerRef} />;
+  return (
+    <div className="widget-card">
+      {ready && <ai-widget />}
+    </div>
+  );
 }
