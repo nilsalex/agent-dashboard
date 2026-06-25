@@ -5,6 +5,10 @@
   "scripts": {
     "build:widget": "pnpm --filter @agent-dashboard/widget-skeleton build",
     "dev:shell": "pnpm --filter @agent-dashboard/shell dev",
+    "dev:backend": "pnpm --filter @agent-dashboard/backend dev",
+    "build:backend": "pnpm --filter @agent-dashboard/backend build",
+    "build:all": "pnpm build:widget && pnpm --filter @agent-dashboard/shell build && pnpm build:backend",
+    "dev": "pnpm build:widget && concurrently \"pnpm dev:shell\" \"pnpm dev:backend\"",
     "test:qc": "pnpm --filter @agent-dashboard/qc test",
     "test:e2e": "playwright test",
     "test": "pnpm test:qc && pnpm test:e2e"
@@ -12,6 +16,7 @@
   "devDependencies": {
     "@playwright/test": "1.61.0",
     "@vitejs/plugin-react": "6.0.2",
+    "concurrently": "9.2.0",
     "typescript": "6.0.3",
     "vite": "8.0.16"
   }
