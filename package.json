@@ -8,6 +8,7 @@
     "dev:backend": "pnpm --filter @agent-dashboard/backend dev",
     "build:backend": "pnpm --filter @agent-dashboard/backend build",
     "build:all": "pnpm build:widget && pnpm --filter @agent-dashboard/shell build && pnpm build:backend",
+    "serve": "pnpm build:all && pnpm --filter @agent-dashboard/backend start",
     "dev": "pnpm build:widget && concurrently \"pnpm dev:shell\" \"pnpm dev:backend\"",
     "test:qc": "pnpm --filter @agent-dashboard/qc test",
     "test:e2e": "playwright test",
