@@ -1,0 +1,28 @@
+export interface WidgetRecord {
+  id: string;
+  prompt: string;
+  artifactId: string;
+  createdAt: string;
+}
+
+const API_BASE = "/api";
+
+export async function listWidgets(): Promise<WidgetRecord[]> {
+  const res = await fetch(`${API_BASE}/widgets`);
+  if (!res.ok) throw new Error(`listWidgets: ${res.status}`);
+  return res.json();
+}
+
+export async function createWidget(prompt: string): Promise<WidgetRecord> {
+  const res = await fetch(`${API_BASE}/widgets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+  });
+  if (!res.ok) throw new Error(`createWidget: ${res.status}`);
+  return res.json();
+}
+
+export function widgetJsUrl(id: string): string {
+  return `${API_BASE}/widgets/${id}.js`;
+}
