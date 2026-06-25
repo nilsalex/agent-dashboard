@@ -36,8 +36,8 @@ export default function Widget({ host }: { host: HostSDK }) {
   }, [host]);
 
   return (
-    <div className="p-4">
-      <Card data-testid="card" className="w-72">
+    <div className="p-4 h-full">
+      <Card data-testid="card" className="h-full">
         <CardHeader>
           <CardTitle>
             {state.status === "ready" ? state.data.location : LOCATION.name}

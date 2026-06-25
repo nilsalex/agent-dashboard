@@ -125,9 +125,12 @@ body {
   border-radius: 12px;
   overflow: hidden;
   min-height: 200px;
+  display: flex;
+  flex-direction: column;
 }
 
-.widget-card ai-widget {
+.widget-card > * {
+  flex: 1;
   display: block;
 }
 
