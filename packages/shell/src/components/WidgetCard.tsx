@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { widgetJsUrl, type WidgetRecord } from "../api";
 import { createOpenMeteoSdk } from "../open-meteo-sdk";
 
@@ -17,24 +17,17 @@ declare global {
 const sdk = createOpenMeteoSdk();
 
 export function WidgetCard({ widget }: { widget: WidgetRecord }) {
-  const [ready, setReady] = useState(false);
-
   useEffect(() => {
     const script = document.createElement("script");
     script.src = widgetJsUrl(widget.id);
-    script.onload = () => {
-      window.AiWidgetBundle?.register(sdk);
-      setReady(true);
-    };
+    script.onload = () => window.AiWidgetBundle?.register(sdk);
     document.head.appendChild(script);
-    return () => {
-      script.remove();
-    };
+    return () => script.remove();
   }, [widget.id]);
 
   return (
     <div className="widget-card">
-      {ready && <ai-widget />}
+      <ai-widget />
     </div>
   );
 }
