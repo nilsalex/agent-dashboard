@@ -7,6 +7,7 @@
     "target": "ES2022",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
+    "rootDir": "./src",
     "outDir": "./dist",
     "noEmit": false,
     "types": ["node"]

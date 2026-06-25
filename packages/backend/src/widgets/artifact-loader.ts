@@ -1,9 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import type { WidgetArtifact } from "./widget-store";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export async function loadPrebakedArtifact(): Promise<WidgetArtifact> {
   const widgetDistDir = resolve(__dirname, "../../../widget-skeleton/dist");
