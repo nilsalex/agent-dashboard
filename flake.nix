@@ -25,6 +25,9 @@
         packages = with pkgs; [
           nodejs_24
           pnpm
+          kind
+          kubectl
+          cloud-provider-kind
         ];
 
         # provide required libraries for playwright

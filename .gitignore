@@ -6,3 +6,7 @@ dist/
 test-results/
 .superpowers/
 *.tsbuildinfo
+
+# cloud-provider-kind runtime files
+cloud-provider-kind.log
+.cloud-provider-kind.pid
