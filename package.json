@@ -12,7 +12,10 @@
     "dev": "pnpm build:widget && concurrently \"pnpm dev:shell\" \"pnpm dev:backend\"",
     "test:qc": "pnpm --filter @agent-dashboard/qc test",
     "test:e2e": "playwright test",
-    "test": "pnpm test:qc && pnpm test:e2e"
+    "test": "pnpm test:qc && pnpm test:e2e",
+    "image:build": "bash scripts/image-build.sh",
+    "cluster:up": "bash scripts/cluster-up.sh",
+    "cluster:down": "bash scripts/cluster-down.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.61.0",
