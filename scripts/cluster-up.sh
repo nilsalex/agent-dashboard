@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PID_FILE="$REPO_ROOT/.cloud-provider-kind.pid"
+LOG_FILE="$REPO_ROOT/cloud-provider-kind.log"
+
+# Preflight checks
+for cmd in kind kubectl docker cloud-provider-kind; do
+  if ! command -v "$cmd" &>/dev/null; then
+    echo "ERROR: '$cmd' not found. Are you inside the nix devShell? Run: nix develop"
+    exit 1
+  fi
+done
+
 CLUSTER_NAME="agent-dashboard"
 GATEWAY_API_VERSION="v1.2.1"
 
@@ -22,9 +34,9 @@ kubectl apply -f k8s/httproute.yaml
 kubectl apply -f k8s/network-policy.yaml
 
 echo "==> Starting cloud-provider-kind (background)"
-cloud-provider-kind > cloud-provider-kind.log 2>&1 &
-echo $! > .cloud-provider-kind.pid
-echo "    PID: $(cat .cloud-provider-kind.pid) — logs: cloud-provider-kind.log"
+cloud-provider-kind > "$LOG_FILE" 2>&1 &
+echo $! > "$PID_FILE"
+echo "    PID: $(cat "$PID_FILE") — logs: $LOG_FILE"
 
 echo "==> Waiting for backend to be ready"
 kubectl wait --namespace agent-dashboard \
@@ -44,7 +56,7 @@ for i in $(seq 1 30); do
 done
 
 if [ -z "$GW_IP" ]; then
-  echo "ERROR: Gateway IP not assigned after 60s. Check cloud-provider-kind.log"
+  echo "ERROR: Gateway IP not assigned after 60s. Check $LOG_FILE"
   exit 1
 fi
 
