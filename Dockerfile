@@ -2,7 +2,7 @@
 FROM node:24-slim AS builder
 
 # Install pnpm
-RUN npm install -g pnpm@latest
+RUN npm install -g pnpm@11.5.3
 
 WORKDIR /app
 
@@ -18,9 +18,6 @@ RUN pnpm install --frozen-lockfile
 
 # Copy source
 COPY . .
-
-# Re-link after source copy (node_modules were overwritten)
-RUN pnpm install --frozen-lockfile --config.confirmModulesPurge=false
 
 # Build: widget → shell SPA → backend
 RUN pnpm build:widget

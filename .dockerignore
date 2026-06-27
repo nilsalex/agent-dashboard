@@ -1,0 +1,12 @@
+.git
+node_modules
+packages/*/node_modules
+packages/*/dist
+packages/shell/dist
+packages/widget-skeleton/dist
+packages/backend/dist
+test-results
+.playwright
+.envrc
+cloud-provider-kind.log
+.cloud-provider-kind.pid
