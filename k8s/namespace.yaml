@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-dashboard
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-jobs
+  labels:
+    # Future sandboxed agent jobs run here under default-deny egress
+    purpose: agent-sandbox

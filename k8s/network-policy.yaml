@@ -1,0 +1,13 @@
+# Default-deny all egress from agent-jobs namespace.
+# Agent job pods will have no network access except what is explicitly allowed.
+# LLM proxy access will be added here when the agent job slice is implemented.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: agent-jobs
+spec:
+  podSelector: {}       # applies to all pods in the namespace
+  policyTypes:
+    - Egress
+  egress: []            # no egress allowed
