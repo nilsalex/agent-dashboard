@@ -38,9 +38,8 @@ COPY --from=builder /app/packages/widget-skeleton/dist ./packages/widget-skeleto
 COPY --from=builder /app/node_modules                  ./node_modules
 COPY --from=builder /app/package.json                  ./package.json
 
-# Non-root user
-RUN useradd --system --no-create-home appuser
-USER appuser
+# Use the existing nobody user (UID 65534) — numeric UID required by k8s runAsNonRoot
+USER 65534
 
 EXPOSE 3001
 CMD ["node", "packages/backend/dist/main.js"]

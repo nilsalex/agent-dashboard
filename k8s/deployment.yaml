@@ -15,6 +15,7 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
+        runAsUser: 65534   # nobody — matches Dockerfile's appuser (non-root, numeric UID required by runAsNonRoot)
       containers:
         - name: backend
           image: agent-dashboard:dev
