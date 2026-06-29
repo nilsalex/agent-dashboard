@@ -27,8 +27,6 @@
           pnpm
           kind
           kubectl
-          # cloud-provider-kind runs as a Docker container (registry.k8s.io/cloud-provider-kind/cloud-controller-manager)
-          # not as a host binary — no package needed here
         ];
 
         # provide required libraries for playwright

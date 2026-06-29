@@ -15,7 +15,8 @@
     "test": "pnpm test:qc && pnpm test:e2e",
     "image:build": "bash scripts/image-build.sh",
     "cluster:up": "bash scripts/cluster-up.sh",
-    "cluster:down": "bash scripts/cluster-down.sh"
+    "cluster:down": "bash scripts/cluster-down.sh",
+    "cluster:forward": "bash scripts/cluster-forward.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.61.0",
