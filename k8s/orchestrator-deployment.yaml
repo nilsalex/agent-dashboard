@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: agent-dashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orchestrator
+  template:
+    metadata:
+      labels:
+        app: orchestrator
+    spec:
+      serviceAccountName: orchestrator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: orchestrator
+          image: agent-dashboard:dev
+          imagePullPolicy: Never
+          command: ["node", "packages/orchestrator/dist/main.js"]
+          env:
+            - name: VALKEY_URL
+              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+            - name: GARAGE_ENDPOINT
+              value: "http://garage.garage.svc.cluster.local:3900"
+            - name: GARAGE_BUCKET
+              value: "widgets"
+          envFrom:
+            - secretRef:
+                name: garage-credentials
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

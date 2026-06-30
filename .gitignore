@@ -8,3 +8,6 @@ test-results/
 *.tsbuildinfo
 
 # cloud-provider-kind runs as a Docker container; no local log/pid files
+
+# k8s secrets (real values — never commit)
+k8s/*.secret.yaml
