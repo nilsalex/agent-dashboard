@@ -4,7 +4,7 @@ import { Dashboard } from "./components/Dashboard";
 import { CreateWidgetModal } from "./components/CreateWidgetModal";
 
 export function App() {
-  const { widgets, loading, addWidget } = useWidgets();
+  const { widgets, loading, addWidget, removeWidget } = useWidgets();
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -21,11 +21,12 @@ export function App() {
         widgets={widgets}
         loading={loading}
         onAddWidget={() => setModalOpen(true)}
+        onDeleteWidget={removeWidget}
       />
       {modalOpen && (
         <CreateWidgetModal
           onClose={() => setModalOpen(false)}
-          onCreate={async (prompt: string) => {
+          onCreate={async (prompt) => {
             await addWidget(prompt);
             setModalOpen(false);
           }}

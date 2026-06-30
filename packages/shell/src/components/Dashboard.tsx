@@ -5,9 +5,10 @@ interface DashboardProps {
   widgets: WidgetRecord[];
   loading: boolean;
   onAddWidget: () => void;
+  onDeleteWidget: (id: string) => void;
 }
 
-export function Dashboard({ widgets, loading, onAddWidget }: DashboardProps) {
+export function Dashboard({ widgets, loading, onAddWidget, onDeleteWidget }: DashboardProps) {
   if (loading) {
     return (
       <main className="dashboard">
@@ -34,7 +35,7 @@ export function Dashboard({ widgets, loading, onAddWidget }: DashboardProps) {
     <main className="dashboard">
       <div className="widget-grid">
         {widgets.map((w) => (
-          <WidgetCard key={w.id} widget={w} />
+          <WidgetCard key={w.id} widget={w} onDelete={() => onDeleteWidget(w.id)} />
         ))}
       </div>
     </main>

@@ -33,6 +33,11 @@ export async function getWidget(id: string): Promise<WidgetRecord> {
   return res.json();
 }
 
+export async function deleteWidget(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/widgets/${id}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) throw new Error(`deleteWidget: ${res.status}`);
+}
+
 export function widgetJsUrl(id: string): string {
   return `${API_BASE}/widgets/${id}.js`;
 }

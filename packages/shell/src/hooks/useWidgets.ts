@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { listWidgets, createWidget, type WidgetRecord } from "../api";
+import { listWidgets, createWidget, deleteWidget, type WidgetRecord } from "../api";
 
 export function useWidgets() {
   const [widgets, setWidgets] = useState<WidgetRecord[]>([]);
@@ -19,5 +19,11 @@ export function useWidgets() {
     return record;
   }, []);
 
-  return { widgets, loading, error, addWidget };
+  const removeWidget = useCallback(async (id: string) => {
+    // Optimistic: remove from UI immediately, fire request in background
+    setWidgets((prev: WidgetRecord[]) => prev.filter((w) => w.id !== id));
+    await deleteWidget(id).catch(() => {}); // swallow errors — card already gone
+  }, []);
+
+  return { widgets, loading, error, addWidget, removeWidget };
 }

@@ -16,7 +16,12 @@ declare global {
 const sdk = createOpenMeteoSdk();
 const POLL_INTERVAL_MS = 3000;
 
-export function WidgetCard({ widget: initialWidget }: { widget: WidgetRecord }) {
+interface WidgetCardProps {
+  widget: WidgetRecord;
+  onDelete: () => void;
+}
+
+export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps) {
   const [status, setStatus] = useState<WidgetStatus>(initialWidget.status);
   const [error, setError] = useState<string | undefined>(initialWidget.error);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -58,6 +63,7 @@ export function WidgetCard({ widget: initialWidget }: { widget: WidgetRecord }) 
   if (status === "failed") {
     return (
       <div className="widget-card widget-card--error">
+        <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
         <div className="widget-card-error-message">
           <span>Widget generation failed</span>
           {error && <p>{error}</p>}
@@ -69,6 +75,7 @@ export function WidgetCard({ widget: initialWidget }: { widget: WidgetRecord }) 
   if (status === "pending" || status === "running") {
     return (
       <div className="widget-card widget-card--loading">
+        <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
         <div className="widget-card-spinner">
           <span className="spinner" />
           <span>{status === "pending" ? "Queued…" : "Building widget…"}</span>
@@ -80,6 +87,7 @@ export function WidgetCard({ widget: initialWidget }: { widget: WidgetRecord }) 
   // status === "ready"
   return (
     <div className="widget-card">
+      <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
       {React.createElement(tagName)}
     </div>
   );
