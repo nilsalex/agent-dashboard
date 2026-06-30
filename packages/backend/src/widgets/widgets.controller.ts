@@ -18,12 +18,12 @@ export class WidgetsController {
   constructor(@Inject("WIDGET_STORE") private readonly store: WidgetStore) {}
 
   @Get()
-  list(): WidgetRecord[] {
+  async list(): Promise<WidgetRecord[]> {
     return this.store.list();
   }
 
   @Post()
-  create(@Body() dto: CreateWidgetDto): WidgetRecord {
+  async create(@Body() dto: CreateWidgetDto): Promise<WidgetRecord> {
     if (!dto.prompt || dto.prompt.trim().length === 0) {
       throw new BadRequestException("prompt is required");
     }
@@ -31,17 +31,24 @@ export class WidgetsController {
   }
 
   @Get(":id.js")
-  getJs(@Param("id") id: string, @Res() res: Response): void {
-    const artifact = this.store.getArtifact(id);
+  async getJs(@Param("id") id: string, @Res() res: Response): Promise<void> {
+    const artifact = await this.store.getArtifact(id);
     if (!artifact) throw new NotFoundException();
     res.setHeader("Content-Type", "application/javascript");
     res.send(artifact.js);
   }
 
   @Get(":id.manifest")
-  getManifest(@Param("id") id: string): object {
-    const artifact = this.store.getArtifact(id);
+  async getManifest(@Param("id") id: string): Promise<object> {
+    const artifact = await this.store.getArtifact(id);
     if (!artifact) throw new NotFoundException();
     return artifact.manifest;
+  }
+
+  @Get(":id")
+  async getOne(@Param("id") id: string): Promise<WidgetRecord> {
+    const record = await this.store.get(id);
+    if (!record) throw new NotFoundException();
+    return record;
   }
 }

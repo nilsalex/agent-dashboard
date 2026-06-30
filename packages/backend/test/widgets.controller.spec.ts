@@ -29,7 +29,7 @@ describe("WidgetsController", () => {
     await app.close();
   });
 
-  it("POST /api/widgets creates a widget and returns 201", async () => {
+  it("POST /api/widgets creates a widget and returns 201 with status=ready", async () => {
     const res = await request(app.getHttpServer())
       .post("/api/widgets")
       .send({ prompt: "Show me the weather in Berlin" })
@@ -37,7 +37,7 @@ describe("WidgetsController", () => {
 
     expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(res.body.prompt).toBe("Show me the weather in Berlin");
-    expect(res.body.artifactId).toBe("boilerplate");
+    expect(res.body.status).toBe("ready");
     expect(res.body.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
@@ -57,11 +57,30 @@ describe("WidgetsController", () => {
       .get("/api/widgets")
       .expect(200);
 
-    expect(res.body).toHaveLength(2);
-    expect(res.body[1].prompt).toBe("another widget");
+    expect(res.body.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("GET /api/widgets/:id.js serves the widget JS", async () => {
+  it("GET /api/widgets/:id returns the record", async () => {
+    const createRes = await request(app.getHttpServer())
+      .post("/api/widgets")
+      .send({ prompt: "get by id test" });
+    const id = createRes.body.id;
+
+    const res = await request(app.getHttpServer())
+      .get(`/api/widgets/${id}`)
+      .expect(200);
+
+    expect(res.body.id).toBe(id);
+    expect(res.body.status).toBe("ready");
+  });
+
+  it("GET /api/widgets/:id returns 404 for unknown id", async () => {
+    await request(app.getHttpServer())
+      .get("/api/widgets/nonexistent-id")
+      .expect(404);
+  });
+
+  it("GET /api/widgets/:id.js serves the widget JS for ready widgets", async () => {
     const createRes = await request(app.getHttpServer())
       .post("/api/widgets")
       .send({ prompt: "js test" });

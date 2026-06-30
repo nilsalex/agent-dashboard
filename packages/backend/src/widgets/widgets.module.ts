@@ -1,7 +1,10 @@
 import { Module } from "@nestjs/common";
 import { WidgetsController } from "./widgets.controller";
-import { InMemoryWidgetStore } from "./widget-store";
-import { loadPrebakedArtifact } from "./artifact-loader";
+import { ValkeyWidgetStore, InMemoryWidgetStore } from "./widget-store";
+import { GarageArtifactLoader, loadPrebakedArtifact } from "./artifact-loader";
+import Redis from "ioredis";
+
+const USE_VALKEY = process.env.VALKEY_URL !== undefined;
 
 @Module({
   controllers: [WidgetsController],
@@ -9,6 +12,12 @@ import { loadPrebakedArtifact } from "./artifact-loader";
     {
       provide: "WIDGET_STORE",
       useFactory: async () => {
+        if (USE_VALKEY) {
+          const redis = new Redis(process.env.VALKEY_URL!);
+          const loader = new GarageArtifactLoader();
+          return new ValkeyWidgetStore(redis, (key) => loader.load(key));
+        }
+        // Fallback: in-memory store with pre-baked artifact (for local dev without cluster)
         const artifact = await loadPrebakedArtifact();
         return new InMemoryWidgetStore(artifact);
       },
