@@ -7,9 +7,15 @@ describe("JobDispatcher", () => {
 
   beforeEach(() => {
     createNamespacedJobMock = vi.fn().mockResolvedValue({});
-    dispatcher = new JobDispatcher({
+    // Use withClients() to inject a mock; constructor uses loadFromCluster() which
+    // we mock to avoid reading a kubeconfig file in tests.
+    vi.spyOn(require("@kubernetes/client-node").KubeConfig.prototype, "loadFromCluster")
+      .mockImplementation(() => {});
+    vi.spyOn(require("@kubernetes/client-node").KubeConfig.prototype, "makeApiClient")
+      .mockReturnValue({});
+    dispatcher = new JobDispatcher().withClients({
       batchV1Api: { createNamespacedJob: createNamespacedJobMock },
-    } as any);
+    });
   });
 
   it("dispatch creates a k8s Job with correct metadata", async () => {

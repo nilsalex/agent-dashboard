@@ -9,22 +9,25 @@ export interface K8sClients {
 
 @Injectable()
 export class JobDispatcher {
-  private readonly clients: K8sClients;
+  // Overridable in tests via withClients()
+  private clients: K8sClients;
 
-  constructor(clients?: K8sClients) {
-    if (clients) {
-      this.clients = clients;
-    } else {
-      const kc = new k8s.KubeConfig();
-      kc.loadFromCluster(); // uses in-cluster service account
-      const batchApi = kc.makeApiClient(k8s.BatchV1Api);
-      this.clients = {
-        batchV1Api: {
-          createNamespacedJob: (namespace: string, body: k8s.V1Job) =>
-            batchApi.createNamespacedJob({ namespace, body }),
-        },
-      };
-    }
+  constructor() {
+    const kc = new k8s.KubeConfig();
+    kc.loadFromCluster(); // uses in-cluster service account
+    const batchApi = kc.makeApiClient(k8s.BatchV1Api);
+    this.clients = {
+      batchV1Api: {
+        createNamespacedJob: (namespace: string, body: k8s.V1Job) =>
+          batchApi.createNamespacedJob({ namespace, body }),
+      },
+    };
+  }
+
+  /** For testing: replace the k8s clients with a mock */
+  withClients(clients: K8sClients): this {
+    this.clients = clients;
+    return this;
   }
 
   async dispatch(widgetId: string, prompt: string): Promise<void> {
