@@ -109,7 +109,7 @@ export class ValkeyWidgetStore implements WidgetStore {
   async get(id: string): Promise<WidgetRecord | undefined> {
     const data = await this.redis.hgetall(recordKey(id));
     if (!data || Object.keys(data).length === 0) return undefined;
-    return hashToRecord(data);
+    return hashToRecord(data) ?? undefined;
   }
 
   async getArtifact(id: string): Promise<WidgetArtifact | undefined> {
@@ -136,7 +136,9 @@ function recordToHash(r: WidgetRecord): Record<string, string> {
   return h;
 }
 
-function hashToRecord(h: Record<string, string>): WidgetRecord {
+function hashToRecord(h: Record<string, string>): WidgetRecord | null {
+  // Guard against ghost records (created by setStatus after the widget was deleted)
+  if (!h.id || !h.prompt || !h.createdAt) return null;
   return {
     id: h.id,
     prompt: h.prompt,
