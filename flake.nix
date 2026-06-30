@@ -27,6 +27,8 @@
           pnpm
           kind
           kubectl
+          kubernetes-helm
+          docker
         ];
 
         # provide required libraries for playwright
