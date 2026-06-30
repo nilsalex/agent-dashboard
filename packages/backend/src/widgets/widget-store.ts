@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
+import type { Redis } from "ioredis";
+
+export type WidgetStatus = "pending" | "running" | "ready" | "failed";
 
 export interface WidgetRecord {
   id: string;
   prompt: string;
-  artifactId: string;
+  status: WidgetStatus;
+  artifactKey?: string;
   createdAt: string;
+  error?: string;
 }
 
 export interface WidgetArtifact {
@@ -13,11 +18,13 @@ export interface WidgetArtifact {
 }
 
 export interface WidgetStore {
-  list(): WidgetRecord[];
-  create(prompt: string): WidgetRecord;
-  get(id: string): WidgetRecord | undefined;
-  getArtifact(id: string): WidgetArtifact | undefined;
+  list(): Promise<WidgetRecord[]>;
+  create(prompt: string): Promise<WidgetRecord>;
+  get(id: string): Promise<WidgetRecord | undefined>;
+  getArtifact(id: string): Promise<WidgetArtifact | undefined>;
 }
+
+// ── In-memory store (used in tests) ──────────────────────────────────────────
 
 export class InMemoryWidgetStore implements WidgetStore {
   private records = new Map<string, WidgetRecord>();
@@ -27,27 +34,103 @@ export class InMemoryWidgetStore implements WidgetStore {
     this.artifact = artifact;
   }
 
-  list(): WidgetRecord[] {
+  async list(): Promise<WidgetRecord[]> {
     return [...this.records.values()];
   }
 
-  create(prompt: string): WidgetRecord {
+  async create(prompt: string): Promise<WidgetRecord> {
     const record: WidgetRecord = {
       id: randomUUID(),
       prompt,
-      artifactId: "boilerplate",
+      status: "ready", // in-memory store skips async pipeline — artifact is always ready
+      artifactKey: "boilerplate",
       createdAt: new Date().toISOString(),
     };
     this.records.set(record.id, record);
     return record;
   }
 
-  get(id: string): WidgetRecord | undefined {
+  async get(id: string): Promise<WidgetRecord | undefined> {
     return this.records.get(id);
   }
 
-  getArtifact(id: string): WidgetArtifact | undefined {
+  async getArtifact(id: string): Promise<WidgetArtifact | undefined> {
     if (!this.records.has(id)) return undefined;
     return this.artifact;
   }
+}
+
+// ── Valkey store (production) ─────────────────────────────────────────────────
+
+function recordKey(id: string): string {
+  return `widget:${id}`;
+}
+
+export class ValkeyWidgetStore implements WidgetStore {
+  constructor(
+    private readonly redis: Redis,
+    private readonly getArtifactBytes: (artifactKey: string) => Promise<WidgetArtifact>,
+  ) {}
+
+  async list(): Promise<WidgetRecord[]> {
+    const keys = await this.redis.keys("widget:*");
+    if (keys.length === 0) return [];
+    const pipeline = this.redis.pipeline();
+    for (const key of keys) pipeline.hgetall(key);
+    const results = await pipeline.exec();
+    if (!results) return [];
+    return results
+      .map(([err, data]) => (err || !data ? null : hashToRecord(data as Record<string, string>)))
+      .filter((r): r is WidgetRecord => r !== null);
+  }
+
+  async create(prompt: string): Promise<WidgetRecord> {
+    const id = randomUUID();
+    const record: WidgetRecord = {
+      id,
+      prompt,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    const pipeline = this.redis.pipeline();
+    pipeline.hset(recordKey(id), recordToHash(record));
+    pipeline.rpush("widget:queue", id);
+    await pipeline.exec();
+    return record;
+  }
+
+  async get(id: string): Promise<WidgetRecord | undefined> {
+    const data = await this.redis.hgetall(recordKey(id));
+    if (!data || Object.keys(data).length === 0) return undefined;
+    return hashToRecord(data);
+  }
+
+  async getArtifact(id: string): Promise<WidgetArtifact | undefined> {
+    const record = await this.get(id);
+    if (!record || record.status !== "ready" || !record.artifactKey) return undefined;
+    return this.getArtifactBytes(record.artifactKey);
+  }
+}
+
+function recordToHash(r: WidgetRecord): Record<string, string> {
+  const h: Record<string, string> = {
+    id: r.id,
+    prompt: r.prompt,
+    status: r.status,
+    createdAt: r.createdAt,
+  };
+  if (r.artifactKey) h.artifactKey = r.artifactKey;
+  if (r.error) h.error = r.error;
+  return h;
+}
+
+function hashToRecord(h: Record<string, string>): WidgetRecord {
+  return {
+    id: h.id,
+    prompt: h.prompt,
+    status: h.status as WidgetStatus,
+    createdAt: h.createdAt,
+    artifactKey: h.artifactKey,
+    error: h.error,
+  };
 }
