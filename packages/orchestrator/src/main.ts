@@ -5,9 +5,15 @@ import { AppModule } from "./app.module";
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(AppModule);
   console.log("Orchestrator running");
-  // Keep process alive — queue consumer and job watcher modules will register
-  // their own long-running loops via NestJS lifecycle hooks.
-  await new Promise(() => {});
+
+  // Graceful shutdown on SIGTERM/SIGINT
+  await new Promise<void>((resolve) => {
+    process.on("SIGTERM", resolve);
+    process.on("SIGINT", resolve);
+  });
+
+  await app.close();
+  console.log("Orchestrator shut down");
 }
 bootstrap().catch((err) => {
   console.error("Orchestrator failed to start:", err);

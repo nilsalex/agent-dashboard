@@ -2,16 +2,17 @@ import {
   S3Client,
   GetObjectCommand,
 } from "@aws-sdk/client-s3";
+import { Readable } from "node:stream";
 
 export interface ArtifactLoader {
   load(artifactKey: string): Promise<{ js: string; manifest: object }>;
 }
 
-function streamToString(stream: NodeJS.ReadableStream): Promise<string> {
+function streamToBuffer(stream: NodeJS.ReadableStream): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     stream.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
-    stream.on("end", () => resolve(Buffer.concat(chunks).toString("utf-8")));
+    stream.on("end", () => resolve(Buffer.concat(chunks)));
     stream.on("error", reject);
   });
 }
@@ -52,9 +53,14 @@ export class GarageArtifactLoader implements ArtifactLoader {
       })),
     ]);
 
-    const js = await streamToString(jsRes.Body as NodeJS.ReadableStream);
-    const manifestText = await streamToString(manifestRes.Body as NodeJS.ReadableStream);
-    const manifest = JSON.parse(manifestText);
+    if (!jsRes.Body || !manifestRes.Body) {
+      throw new Error(`Missing artifact files at ${artifactKey}`);
+    }
+
+    const jsBuffer = await streamToBuffer(Readable.from(jsRes.Body as any));
+    const manifestBuffer = await streamToBuffer(Readable.from(manifestRes.Body as any));
+    const js = jsBuffer.toString("utf-8");
+    const manifest = JSON.parse(manifestBuffer.toString("utf-8"));
     return { js, manifest };
   }
 }
