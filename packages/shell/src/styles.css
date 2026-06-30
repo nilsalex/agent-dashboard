@@ -211,3 +211,39 @@ body {
     transform: rotate(360deg);
   }
 }
+
+.widget-card--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.widget-card-spinner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.widget-card--error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.widget-card-error-message {
+  text-align: center;
+  color: #f38ba8;
+  font-size: 13px;
+  padding: 16px;
+}
+
+.widget-card-error-message p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

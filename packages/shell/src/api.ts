@@ -1,8 +1,12 @@
+export type WidgetStatus = "pending" | "running" | "ready" | "failed";
+
 export interface WidgetRecord {
   id: string;
   prompt: string;
-  artifactId: string;
+  status: WidgetStatus;
+  artifactKey?: string;
   createdAt: string;
+  error?: string;
 }
 
 const API_BASE = "/api";
@@ -20,6 +24,12 @@ export async function createWidget(prompt: string): Promise<WidgetRecord> {
     body: JSON.stringify({ prompt }),
   });
   if (!res.ok) throw new Error(`createWidget: ${res.status}`);
+  return res.json();
+}
+
+export async function getWidget(id: string): Promise<WidgetRecord> {
+  const res = await fetch(`${API_BASE}/widgets/${id}`);
+  if (!res.ok) throw new Error(`getWidget: ${res.status}`);
   return res.json();
 }
 
