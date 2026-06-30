@@ -1,13 +1,31 @@
-# Default-deny all egress from agent-jobs namespace.
-# Agent job pods will have no network access except what is explicitly allowed.
-# LLM proxy access will be added here when the agent job slice is implemented.
+# Egress policy for agent-jobs namespace.
+# Allows DNS, Garage S3, and external HTTPS (for LLM proxy).
+# Blocks all other egress.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-egress
+  name: agent-jobs-egress
   namespace: agent-jobs
 spec:
-  podSelector: {}       # applies to all pods in the namespace
+  podSelector: {}
   policyTypes:
     - Egress
-  egress: []            # no egress allowed
+  egress:
+    # DNS (kube-dns)
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # Garage S3 API (in-cluster)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: garage
+      ports:
+        - port: 3900
+          protocol: TCP
+    # External HTTPS — for LLM proxy
+    - ports:
+        - port: 443
+          protocol: TCP
