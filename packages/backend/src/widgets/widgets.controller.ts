@@ -2,20 +2,26 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
   Param,
   NotFoundException,
   BadRequestException,
+  HttpCode,
   Res,
   Inject,
 } from "@nestjs/common";
 import type { Response } from "express";
 import { WidgetStore, WidgetRecord } from "./widget-store";
+import { ArtifactLoader } from "./artifact-loader";
 import { CreateWidgetDto } from "./dto/create-widget.dto";
 
 @Controller("widgets")
 export class WidgetsController {
-  constructor(@Inject("WIDGET_STORE") private readonly store: WidgetStore) {}
+  constructor(
+    @Inject("WIDGET_STORE") private readonly store: WidgetStore,
+    @Inject("ARTIFACT_LOADER") private readonly artifactLoader: ArtifactLoader | null,
+  ) {}
 
   @Get()
   async list(): Promise<WidgetRecord[]> {
@@ -50,5 +56,21 @@ export class WidgetsController {
     const record = await this.store.get(id);
     if (!record) throw new NotFoundException();
     return record;
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  async deleteOne(@Param("id") id: string): Promise<void> {
+    const record = await this.store.get(id);
+    if (!record) throw new NotFoundException();
+
+    // Best-effort delete Garage artifacts
+    if (this.artifactLoader && record.artifactKey) {
+      await this.artifactLoader.deleteArtifact(record.artifactKey).catch((err) => {
+        console.warn(`Failed to delete artifacts for ${id}:`, err);
+      });
+    }
+
+    await this.store.delete(id);
   }
 }

@@ -16,6 +16,8 @@ describe("WidgetsController", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [WidgetsModule],
     })
+      .overrideProvider("ARTIFACT_LOADER")
+      .useValue(null)
       .overrideProvider("WIDGET_STORE")
       .useValue(new InMemoryWidgetStore(testArtifact))
       .compile();
@@ -111,6 +113,28 @@ describe("WidgetsController", () => {
   it("GET /api/widgets/unknown.js returns 404", async () => {
     await request(app.getHttpServer())
       .get("/api/widgets/nonexistent-id.js")
+      .expect(404);
+  });
+
+  it("DELETE /api/widgets/:id deletes the widget and returns 204", async () => {
+    const createRes = await request(app.getHttpServer())
+      .post("/api/widgets")
+      .send({ prompt: "to be deleted" });
+    const id = createRes.body.id;
+
+    await request(app.getHttpServer())
+      .delete(`/api/widgets/${id}`)
+      .expect(204);
+
+    // Gone from list
+    await request(app.getHttpServer())
+      .get(`/api/widgets/${id}`)
+      .expect(404);
+  });
+
+  it("DELETE /api/widgets/:id returns 404 for unknown id", async () => {
+    await request(app.getHttpServer())
+      .delete("/api/widgets/nonexistent-id")
       .expect(404);
   });
 });
