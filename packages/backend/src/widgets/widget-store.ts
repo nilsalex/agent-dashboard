@@ -22,6 +22,7 @@ export interface WidgetStore {
   create(prompt: string): Promise<WidgetRecord>;
   get(id: string): Promise<WidgetRecord | undefined>;
   getArtifact(id: string): Promise<WidgetArtifact | undefined>;
+  delete(id: string): Promise<boolean>;
 }
 
 // ── In-memory store (used in tests) ──────────────────────────────────────────
@@ -57,6 +58,12 @@ export class InMemoryWidgetStore implements WidgetStore {
   async getArtifact(id: string): Promise<WidgetArtifact | undefined> {
     if (!this.records.has(id)) return undefined;
     return this.artifact;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    if (!this.records.has(id)) return false;
+    this.records.delete(id);
+    return true;
   }
 }
 
@@ -109,6 +116,11 @@ export class ValkeyWidgetStore implements WidgetStore {
     const record = await this.get(id);
     if (!record || record.status !== "ready" || !record.artifactKey) return undefined;
     return this.getArtifactBytes(record.artifactKey);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const deleted = await this.redis.del(recordKey(id));
+    return deleted > 0;
   }
 }
 

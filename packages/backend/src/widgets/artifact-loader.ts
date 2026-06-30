@@ -1,11 +1,13 @@
 import {
   S3Client,
   GetObjectCommand,
+  DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
 
 export interface ArtifactLoader {
   load(artifactKey: string): Promise<{ js: string; manifest: object }>;
+  deleteArtifact(artifactKey: string): Promise<void>;
 }
 
 function streamToBuffer(stream: NodeJS.ReadableStream): Promise<Buffer> {
@@ -62,6 +64,19 @@ export class GarageArtifactLoader implements ArtifactLoader {
     const js = jsBuffer.toString("utf-8");
     const manifest = JSON.parse(manifestBuffer.toString("utf-8"));
     return { js, manifest };
+  }
+
+  async deleteArtifact(artifactKey: string): Promise<void> {
+    await Promise.all([
+      this.client.send(new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: `${artifactKey}/widget.js`,
+      })).catch(() => {}), // swallow NoSuchKey
+      this.client.send(new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: `${artifactKey}/manifest.json`,
+      })).catch(() => {}), // swallow NoSuchKey
+    ]);
   }
 }
 

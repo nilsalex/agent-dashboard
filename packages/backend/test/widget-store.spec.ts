@@ -45,4 +45,16 @@ describe("InMemoryWidgetStore", () => {
   it("getArtifact returns undefined for unknown widget id", async () => {
     expect(await store.getArtifact("nonexistent")).toBeUndefined();
   });
+
+  it("delete removes the record and returns true", async () => {
+    const record = await store.create("to delete");
+    const result = await store.delete(record.id);
+    expect(result).toBe(true);
+    expect(await store.get(record.id)).toBeUndefined();
+  });
+
+  it("delete returns false for unknown id", async () => {
+    const result = await store.delete("nonexistent");
+    expect(result).toBe(false);
+  });
 });
