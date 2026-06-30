@@ -1,6 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+echo "==> Writing pi provider config"
+mkdir -p /home/agent/.pi/agent
+cat > /home/agent/.pi/agent/models.json << EOF
+{
+  "providers": {
+    "custom-anthropic": {
+      "baseUrl": "${PI_PROVIDER_BASE_URL}",
+      "api": "anthropic-messages",
+      "apiKey": "${PI_PROVIDER_API_KEY}",
+      "models": [
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6",
+          "input": ["text", "image"],
+          "contextWindow": 200000,
+          "maxTokens": 64000
+        }
+      ]
+    }
+  }
+}
+EOF
+
 echo "==> Copying skeleton to fresh workspace"
 cp -r /skeleton/. /workspace
 cd /workspace

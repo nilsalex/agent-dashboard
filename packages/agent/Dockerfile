@@ -62,11 +62,10 @@ COPY tsconfig.base.json /tsconfig.base.json
 RUN useradd -m -u 65534 -o -s /bin/bash agent
 ENV HOME=/home/agent
 
-# Write pi config for the agent user
-RUN mkdir -p /home/agent/.pi/agent
-COPY packages/agent/model.json /home/agent/.pi/agent/models.json
-RUN printf '{"defaultProjectTrust":"always"}\n' > /home/agent/.pi/agent/settings.json
-RUN chown -R agent:agent /home/agent/.pi
+# Write pi settings (models.json is written at runtime by entrypoint from env vars)
+RUN mkdir -p /home/agent/.pi/agent && \
+    printf '{"defaultProjectTrust":"always"}\n' > /home/agent/.pi/agent/settings.json && \
+    chown -R agent:agent /home/agent/.pi
 
 # Create workspace dir owned by agent
 RUN mkdir -p /workspace && chown agent:agent /workspace
