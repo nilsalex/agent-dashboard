@@ -7,7 +7,8 @@
     "dev:shell": "pnpm --filter @agent-dashboard/shell dev",
     "dev:backend": "pnpm --filter @agent-dashboard/backend dev",
     "build:backend": "pnpm --filter @agent-dashboard/backend build",
-    "build:all": "pnpm build:widget && pnpm --filter @agent-dashboard/shell build && pnpm build:backend",
+    "build:orchestrator": "pnpm --filter @agent-dashboard/orchestrator build",
+    "build:all": "pnpm build:widget && pnpm --filter @agent-dashboard/shell build && pnpm build:backend && pnpm build:orchestrator",
     "serve": "pnpm build:all && pnpm --filter @agent-dashboard/backend start",
     "dev": "pnpm build:widget && concurrently \"pnpm dev:shell\" \"pnpm dev:backend\"",
     "test:qc": "pnpm --filter @agent-dashboard/qc test",
@@ -16,7 +17,8 @@
     "image:build": "bash scripts/image-build.sh",
     "cluster:up": "bash scripts/cluster-up.sh",
     "cluster:down": "bash scripts/cluster-down.sh",
-    "cluster:forward": "bash scripts/cluster-forward.sh"
+    "cluster:forward": "bash scripts/cluster-forward.sh",
+    "cluster:update": "bash scripts/cluster-update.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.61.0",
