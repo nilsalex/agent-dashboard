@@ -52,23 +52,27 @@ echo "==> Initialising Garage cluster layout"
 kubectl wait --namespace garage pod/garage-0 --for=condition=Ready --timeout=120s
 
 # Get node ID (the first token on the line with 'NO ROLE')
-NODE_ID=$(kubectl exec -n garage garage-0 -- /garage/garage status 2>/dev/null \
+# Note: Garage binary is at ./garage relative to the pod's working dir (/)
+NODE_ID=$(kubectl exec -n garage garage-0 -- ./garage status 2>/dev/null \
   | grep -i 'no role\|NO ROLE' | awk '{print $1}' | head -1)
 
 if [ -z "$NODE_ID" ]; then
-  echo "ERROR: Could not determine Garage node ID. Check: kubectl exec -n garage garage-0 -- /garage/garage status"
+  echo "ERROR: Could not determine Garage node ID. Check: kubectl exec -n garage garage-0 -- ./garage status"
   exit 1
 fi
 
-kubectl exec -n garage garage-0 -- /garage/garage layout assign -z dc1 -c 1 "$NODE_ID"
-kubectl exec -n garage garage-0 -- /garage/garage layout apply --version 1
+kubectl exec -n garage garage-0 -- ./garage layout assign -z dc1 -c 1G "$NODE_ID"
+kubectl exec -n garage garage-0 -- ./garage layout apply --version 1
 
 echo "==> Creating Garage bucket and access key"
-kubectl exec -n garage garage-0 -- /garage/garage bucket create widgets
+kubectl exec -n garage garage-0 -- ./garage bucket create widgets
 
-KEY_OUTPUT=$(kubectl exec -n garage garage-0 -- /garage/garage key create agent-key)
-ACCESS_KEY=$(echo "$KEY_OUTPUT" | grep -i 'key id\|Access key ID' | awk '{print $NF}')
-SECRET_KEY=$(echo "$KEY_OUTPUT" | grep -i 'secret\|Secret key' | awk '{print $NF}')
+KEY_OUTPUT=$(kubectl exec -n garage garage-0 -- ./garage key create agent-key)
+# Garage v2 key output format:
+#   Key ID: GK...
+#   Secret key: ...
+ACCESS_KEY=$(echo "$KEY_OUTPUT" | grep '^Key ID:' | awk '{print $NF}')
+SECRET_KEY=$(echo "$KEY_OUTPUT" | grep '^Secret key:' | awk '{print $NF}')
 
 if [ -z "$ACCESS_KEY" ] || [ -z "$SECRET_KEY" ]; then
   echo "ERROR: Could not extract Garage access/secret keys from output:"
@@ -76,7 +80,7 @@ if [ -z "$ACCESS_KEY" ] || [ -z "$SECRET_KEY" ]; then
   exit 1
 fi
 
-kubectl exec -n garage garage-0 -- /garage/garage bucket allow widgets --read --write --key agent-key
+kubectl exec -n garage garage-0 -- ./garage bucket allow widgets --read --write --key agent-key
 
 echo "==> Writing garage-credentials secrets"
 cat > "$REPO_ROOT/k8s/garage-credentials-agent-dashboard.secret.yaml" << EOF
