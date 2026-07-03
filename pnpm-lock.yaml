@@ -170,6 +170,9 @@ importers:
       vite:
         specifier: 8.0.16
         version: 8.0.16(@types/node@26.0.0)(esbuild@0.27.7)(jiti@1.21.7)(terser@5.48.0)
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@26.0.0)(jiti@1.21.7)(lightningcss@1.32.0)(terser@5.48.0)
 
   packages/widget-skeleton:
     dependencies:
