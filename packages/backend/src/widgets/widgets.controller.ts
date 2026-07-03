@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import type { Response } from "express";
 import { WidgetStore, WidgetRecord } from "./widget-store";
+import { ProgressStore, ProgressEvent } from "./progress-store";
 import { ArtifactLoader } from "./artifact-loader";
 import { CreateWidgetDto } from "./dto/create-widget.dto";
 
@@ -20,6 +21,7 @@ import { CreateWidgetDto } from "./dto/create-widget.dto";
 export class WidgetsController {
   constructor(
     @Inject("WIDGET_STORE") private readonly store: WidgetStore,
+    @Inject("PROGRESS_STORE") private readonly progressStore: ProgressStore,
     @Inject("ARTIFACT_LOADER") private readonly artifactLoader: ArtifactLoader | null,
   ) {}
 
@@ -34,6 +36,13 @@ export class WidgetsController {
       throw new BadRequestException("prompt is required");
     }
     return this.store.create(dto.prompt);
+  }
+
+  @Get(":id/progress")
+  async getProgress(@Param("id") id: string): Promise<ProgressEvent[]> {
+    const record = await this.store.get(id);
+    if (!record) throw new NotFoundException();
+    return this.progressStore.getProgress(id);
   }
 
   @Get(":id.js")
@@ -70,6 +79,11 @@ export class WidgetsController {
         console.warn(`Failed to delete artifacts for ${id}:`, err);
       });
     }
+
+    // Clear progress + log keys
+    await this.progressStore.clear(id).catch((err) => {
+      console.warn(`Failed to clear progress for ${id}:`, err);
+    });
 
     await this.store.delete(id);
   }

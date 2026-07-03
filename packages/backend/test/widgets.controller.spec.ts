@@ -4,6 +4,7 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { WidgetsModule } from "../src/widgets/widgets.module";
 import { InMemoryWidgetStore } from "../src/widgets/widget-store";
+import { InMemoryProgressStore } from "../src/widgets/progress-store";
 
 describe("WidgetsController", () => {
   let app: INestApplication;
@@ -20,6 +21,8 @@ describe("WidgetsController", () => {
       .useValue(null)
       .overrideProvider("WIDGET_STORE")
       .useValue(new InMemoryWidgetStore(testArtifact))
+      .overrideProvider("PROGRESS_STORE")
+      .useValue(new InMemoryProgressStore())
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -135,6 +138,25 @@ describe("WidgetsController", () => {
   it("DELETE /api/widgets/:id returns 404 for unknown id", async () => {
     await request(app.getHttpServer())
       .delete("/api/widgets/nonexistent-id")
+      .expect(404);
+  });
+
+  it("GET /api/widgets/:id/progress returns empty list when no progress exists", async () => {
+    const createRes = await request(app.getHttpServer())
+      .post("/api/widgets")
+      .send({ prompt: "progress test" });
+    const id = createRes.body.id;
+
+    const res = await request(app.getHttpServer())
+      .get(`/api/widgets/${id}/progress`)
+      .expect(200);
+
+    expect(res.body).toEqual([]);
+  });
+
+  it("GET /api/widgets/:id/progress returns 404 for unknown widget", async () => {
+    await request(app.getHttpServer())
+      .get("/api/widgets/nonexistent-id/progress")
       .expect(404);
   });
 });
