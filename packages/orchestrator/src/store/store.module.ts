@@ -1,6 +1,7 @@
 import { Module, Global } from "@nestjs/common";
 import Redis from "ioredis";
 import { OrchestratorWidgetStore } from "./widget-store";
+import { ProgressWriter } from "./progress-writer";
 
 @Global()
 @Module({
@@ -14,7 +15,12 @@ import { OrchestratorWidgetStore } from "./widget-store";
       useFactory: (redis: Redis) => new OrchestratorWidgetStore(redis),
       inject: ["REDIS"],
     },
+    {
+      provide: ProgressWriter,
+      useFactory: (redis: Redis) => new ProgressWriter(redis),
+      inject: ["REDIS"],
+    },
   ],
-  exports: ["REDIS", OrchestratorWidgetStore],
+  exports: ["REDIS", OrchestratorWidgetStore, ProgressWriter],
 })
 export class StoreModule {}
