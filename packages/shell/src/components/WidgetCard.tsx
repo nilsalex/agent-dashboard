@@ -1,5 +1,13 @@
 import React, { useEffect, useState, useRef } from "react";
-import { getWidget, widgetJsUrl, type WidgetRecord, type WidgetStatus } from "../api";
+import {
+  getWidget,
+  getWidgetProgress,
+  widgetJsUrl,
+  type WidgetRecord,
+  type WidgetStatus,
+  type ProgressEvent,
+} from "../api";
+import { deriveSteps, type Step } from "../derive-steps";
 import { createOpenMeteoSdk } from "../open-meteo-sdk";
 
 declare global {
@@ -24,6 +32,7 @@ interface WidgetCardProps {
 export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps) {
   const [status, setStatus] = useState<WidgetStatus>(initialWidget.status);
   const [error, setError] = useState<string | undefined>(initialWidget.error);
+  const [progress, setProgress] = useState<ProgressEvent[]>([]);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tagName = `ai-widget-${initialWidget.id}` as const;
 
@@ -37,11 +46,21 @@ export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps)
         setStatus(record.status);
         if (record.error) setError(record.error);
         if (record.status === "ready" || record.status === "failed") {
-          clearInterval(pollingRef.current!);
-          pollingRef.current = null;
+          if (pollingRef.current) {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+          }
         }
       } catch {
         // ignore transient fetch errors — keep polling
+      }
+
+      // Poll progress in the same tick
+      try {
+        const events = await getWidgetProgress(initialWidget.id);
+        setProgress(events);
+      } catch {
+        // Progress is a progressive enhancement — ignore errors
       }
     }, POLL_INTERVAL_MS);
 
@@ -61,25 +80,21 @@ export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps)
   }, [status, initialWidget.id, tagName]);
 
   if (status === "failed") {
+    const steps = deriveSteps(progress, status, error);
     return (
       <div className="widget-card widget-card--error">
         <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
-        <div className="widget-card-error-message">
-          <span>Widget generation failed</span>
-          {error && <p>{error}</p>}
-        </div>
+        <StepList steps={steps} />
       </div>
     );
   }
 
   if (status === "pending" || status === "running") {
+    const steps = deriveSteps(progress, status);
     return (
       <div className="widget-card widget-card--loading">
         <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
-        <div className="widget-card-spinner">
-          <span className="spinner" />
-          <span>{status === "pending" ? "Queued…" : "Building widget…"}</span>
-        </div>
+        <StepList steps={steps} />
       </div>
     );
   }
@@ -89,6 +104,27 @@ export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps)
     <div className="widget-card">
       <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
       {React.createElement(tagName)}
+    </div>
+  );
+}
+
+function StepList({ steps }: { steps: Step[] }) {
+  return (
+    <div className="step-list">
+      {steps.map((step, i) => (
+        <div key={i} className={`step step--${step.status}`}>
+          <span className="step-icon">
+            {step.status === "done" && "✓"}
+            {step.status === "active" && "→"}
+            {step.status === "pending" && "○"}
+            {step.status === "failed" && "✗"}
+          </span>
+          <div className="step-content">
+            <span className="step-name">{step.name}</span>
+            {step.message && <span className="step-message">{step.message}</span>}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

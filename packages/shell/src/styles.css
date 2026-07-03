@@ -285,3 +285,84 @@ body {
   background: rgba(243, 139, 168, 0.7);
   color: white;
 }
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  width: 100%;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.step-icon {
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.step--done {
+  color: var(--text-muted);
+}
+
+.step--done .step-icon {
+  color: #a6e3a1;
+}
+
+.step--active {
+  color: var(--text);
+}
+
+.step--active .step-icon {
+  color: var(--accent);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.step--pending {
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+
+.step--failed {
+  color: #f38ba8;
+}
+
+.step--failed .step-icon {
+  color: #f38ba8;
+}
+
+.step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.step-name {
+  font-weight: 500;
+}
+
+.step-message {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step--failed .step-message {
+  color: #f38ba8;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
