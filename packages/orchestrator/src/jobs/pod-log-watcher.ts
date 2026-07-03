@@ -1,0 +1,262 @@
+import {
+  Injectable,
+  OnApplicationBootstrap,
+  OnApplicationShutdown,
+  Logger,
+} from "@nestjs/common";
+import * as k8s from "@kubernetes/client-node";
+import { makeInformer, CHANGE, ERROR } from "@kubernetes/client-node";
+import { ProgressWriter } from "../store/progress-writer";
+import { parseLogLine } from "./parse-log-line";
+
+const NAMESPACE = "agent-jobs";
+const LABEL_SELECTOR = "widget-id";
+const MAX_RECONNECT_ATTEMPTS = 5;
+const RECONNECT_DELAY_MS = 2000;
+
+interface ActiveStream {
+  abort: AbortController;
+  podName: string;
+  lastLineTs: string | undefined;
+  reconnectAttempts: number;
+}
+
+@Injectable()
+export class PodLogWatcher
+  implements OnApplicationBootstrap, OnApplicationShutdown
+{
+  private readonly logger = new Logger(PodLogWatcher.name);
+  private informer: k8s.Informer<k8s.V1Pod> | undefined;
+  private readonly activeStreams = new Map<string, ActiveStream>();
+  private readonly kc: k8s.KubeConfig;
+  private shuttingDown = false;
+  private readonly reconnectDelayMs: number;
+
+  constructor(
+    private readonly progressWriter: ProgressWriter,
+    kc?: k8s.KubeConfig,
+    reconnectDelayMs?: number,
+  ) {
+    this.kc = kc ?? new k8s.KubeConfig();
+    if (!kc) {
+      try {
+        this.kc.loadFromCluster();
+      } catch {
+        // Tests / local dev — kc is injected or informer won't start
+      }
+    }
+    this.reconnectDelayMs = reconnectDelayMs ?? RECONNECT_DELAY_MS;
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    if (!this.kc.currentContext) {
+      this.logger.warn("No k8s context — PodLogWatcher disabled (local dev mode)");
+      return;
+    }
+
+    const coreApi = this.kc.makeApiClient(k8s.CoreV1Api);
+
+    this.informer = makeInformer<k8s.V1Pod>(
+      this.kc,
+      `/api/v1/namespaces/${NAMESPACE}/pods?labelSelector=${LABEL_SELECTOR}`,
+      () =>
+        coreApi.listNamespacedPod({
+          namespace: NAMESPACE,
+          labelSelector: LABEL_SELECTOR,
+        }) as any,
+    );
+
+    this.informer.on(CHANGE, (pod) => this.handlePodEvent(pod));
+    this.informer.on(ERROR, (err) => {
+      this.logger.error(`Pod informer error (will reconnect): ${err}`);
+    });
+
+    await this.informer.start();
+    this.logger.log(
+      `Pod informer started, watching ${NAMESPACE} for widget-id pods`,
+    );
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    this.shuttingDown = true;
+    await this.informer?.stop();
+    for (const [widgetId, stream] of this.activeStreams) {
+      stream.abort.abort();
+      this.activeStreams.delete(widgetId);
+    }
+  }
+
+  private handlePodEvent(pod: k8s.V1Pod): void {
+    const widgetId = pod.metadata?.labels?.["widget-id"];
+    if (!widgetId) return;
+
+    const podName = pod.metadata?.name;
+    if (!podName) return;
+
+    const phase = pod.status?.phase;
+
+    // Pod is running — start streaming if not already
+    if (phase === "Running" && !this.activeStreams.has(widgetId)) {
+      this.activeStreams.set(widgetId, {
+        abort: new AbortController(),
+        podName,
+        lastLineTs: undefined,
+        reconnectAttempts: 0,
+      });
+      this.streamPodLogs(widgetId, podName).catch((err) => {
+        this.logger.error(`Failed to stream logs for ${widgetId}: ${err}`);
+      });
+    }
+
+    // Pod terminated — stop streaming
+    if (phase === "Succeeded" || phase === "Failed") {
+      const stream = this.activeStreams.get(widgetId);
+      if (stream) {
+        stream.abort.abort();
+        this.activeStreams.delete(widgetId);
+      }
+    }
+  }
+
+  async streamPodLogs(widgetId: string, podName: string): Promise<void> {
+    const coreApi = this.kc.makeApiClient(k8s.CoreV1Api);
+
+    // Auto-create the active stream entry if not present (allows direct invocation in tests)
+    if (!this.activeStreams.has(widgetId)) {
+      this.activeStreams.set(widgetId, {
+        abort: new AbortController(),
+        podName,
+        lastLineTs: undefined,
+        reconnectAttempts: 0,
+      });
+    }
+    const stream = this.activeStreams.get(widgetId)!;
+
+    const logStream = (await coreApi.readNamespacedPodLog({
+      name: podName,
+      namespace: NAMESPACE,
+      follow: true,
+      sinceTime: stream.lastLineTs,
+    } as Parameters<typeof coreApi.readNamespacedPodLog>[0])) as unknown as NodeJS.ReadableStream;
+
+    if (!logStream) {
+      this.logger.warn(`No log stream returned for pod ${podName}`);
+      return;
+    }
+
+    // Return a promise that resolves when the stream ends or errors.
+    // This allows tests to await streamPodLogs; in production, handlePodEvent
+    // fires it without awaiting (the informer doesn't need to wait).
+    return new Promise<void>((resolve) => {
+      let buffer = "";
+      let pending: Promise<void> = Promise.resolve();
+
+      logStream.on("data", (chunk: Buffer) => {
+        buffer += chunk.toString("utf-8");
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        // Process lines sequentially — await each to preserve ordering
+        pending = pending
+          .then(async () => {
+            for (const line of lines) {
+              if (line.trim()) {
+                await this.processLine(widgetId, line);
+              }
+            }
+          })
+          .catch((err) => {
+            this.logger.error(`Error processing lines for ${widgetId}: ${err}`);
+          });
+      });
+
+      logStream.on("end", () => {
+        const finalBuffer = buffer;
+        pending = pending
+          .then(async () => {
+            if (finalBuffer.trim()) {
+              await this.processLine(widgetId, finalBuffer);
+            }
+          })
+          .catch((err) => {
+            this.logger.error(
+              `Error processing final line for ${widgetId}: ${err}`,
+            );
+          })
+          .finally(() => {
+            this.logger.log(
+              `Log stream ended for pod ${podName} (widget ${widgetId})`,
+            );
+            resolve();
+          });
+      });
+
+      logStream.on("error", (err: Error) => {
+        this.logger.warn(
+          `Log stream error for pod ${podName}: ${err.message}`,
+        );
+        // Resolve only after pending line processing finishes so ordering is
+        // preserved across reconnects.
+        pending.finally(() => {
+          this.attemptReconnect(widgetId, podName).catch((reconnectErr) => {
+            this.logger.error(
+              `Reconnect failed for ${widgetId}: ${reconnectErr}`,
+            );
+          });
+          resolve();
+        });
+      });
+
+      stream.abort.signal.addEventListener("abort", () => {
+        (logStream as any).destroy();
+      });
+    });
+  }
+
+  private async attemptReconnect(
+    widgetId: string,
+    podName: string,
+  ): Promise<void> {
+    if (this.shuttingDown) return;
+
+    const stream = this.activeStreams.get(widgetId);
+    if (!stream) return;
+
+    stream.reconnectAttempts++;
+    if (stream.reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
+      this.logger.error(
+        `Max reconnect attempts (${MAX_RECONNECT_ATTEMPTS}) reached for ${widgetId}`,
+      );
+      this.activeStreams.delete(widgetId);
+      return;
+    }
+
+    await new Promise((r) => setTimeout(r, this.reconnectDelayMs));
+
+    // Check if pod is still active (might have terminated while we waited)
+    if (!this.activeStreams.has(widgetId)) return;
+
+    this.logger.log(
+      `Reconnecting log stream for ${widgetId} (attempt ${stream.reconnectAttempts})`,
+    );
+    await this.streamPodLogs(widgetId, podName);
+  }
+
+  private async processLine(widgetId: string, line: string): Promise<void> {
+    const stream = this.activeStreams.get(widgetId);
+    if (stream) {
+      stream.lastLineTs = new Date().toISOString();
+    }
+
+    const parsed = parseLogLine(line);
+
+    if (parsed.type === "progress") {
+      await this.progressWriter.appendProgress(widgetId, {
+        ...parsed.event,
+        ts: parsed.event.ts ?? new Date().toISOString(),
+      });
+    } else {
+      await this.progressWriter.appendLog(widgetId, line);
+    }
+  }
+}
