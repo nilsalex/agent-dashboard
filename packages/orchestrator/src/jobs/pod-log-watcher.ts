@@ -30,22 +30,22 @@ export class PodLogWatcher
   private readonly activeStreams = new Map<string, ActiveStream>();
   private readonly kc: k8s.KubeConfig;
   private shuttingDown = false;
-  private readonly reconnectDelayMs: number;
+  private reconnectDelayMs: number = RECONNECT_DELAY_MS;
 
-  constructor(
-    private readonly progressWriter: ProgressWriter,
-    kc?: k8s.KubeConfig,
-    reconnectDelayMs?: number,
-  ) {
-    this.kc = kc ?? new k8s.KubeConfig();
-    if (!kc) {
-      try {
-        this.kc.loadFromCluster();
-      } catch {
-        // Tests / local dev — kc is injected or informer won't start
-      }
+  constructor(private readonly progressWriter: ProgressWriter) {
+    this.kc = new k8s.KubeConfig();
+    try {
+      this.kc.loadFromCluster();
+    } catch {
+      // Tests / local dev — kc stays empty, informer won't start
     }
-    this.reconnectDelayMs = reconnectDelayMs ?? RECONNECT_DELAY_MS;
+  }
+
+  /** For testing: replace the KubeConfig and reconnect delay */
+  withKubeConfig(kc: k8s.KubeConfig, reconnectDelayMs?: number): this {
+    (this as unknown as { kc: k8s.KubeConfig }).kc = kc;
+    if (reconnectDelayMs !== undefined) this.reconnectDelayMs = reconnectDelayMs;
+    return this;
   }
 
   async onApplicationBootstrap(): Promise<void> {

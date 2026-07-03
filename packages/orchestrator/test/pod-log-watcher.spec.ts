@@ -35,7 +35,13 @@ describe("PodLogWatcher", () => {
       makeApiClient: vi.fn().mockReturnValue(mockCoreApi),
     };
 
-    watcher = new PodLogWatcher(progressWriter, mockKubeConfig, 0);
+    // Use withKubeConfig() to inject mock, matching the withClients() pattern
+    // in job-dispatcher.spec.ts. Also mock loadFromCluster to avoid reading
+    // a kubeconfig file in tests.
+    vi.spyOn(require("@kubernetes/client-node").KubeConfig.prototype, "loadFromCluster")
+      .mockImplementation(() => {});
+
+    watcher = new PodLogWatcher(progressWriter).withKubeConfig(mockKubeConfig as any, 0);
   });
 
   it("streamPodLogs parses PROGRESS lines and calls appendProgress", async () => {
