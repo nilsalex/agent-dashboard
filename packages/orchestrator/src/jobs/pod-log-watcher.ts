@@ -131,6 +131,9 @@ export class PodLogWatcher
       });
     }
     const stream = this.activeStreams.get(widgetId)!;
+    // Fresh AbortController per stream attempt — avoids accumulating abort
+    // listeners on the same signal across reconnects.
+    stream.abort = new AbortController();
 
     const logStream = (await coreApi.readNamespacedPodLog({
       name: podName,
@@ -152,6 +155,8 @@ export class PodLogWatcher
       let pending: Promise<void> = Promise.resolve();
 
       logStream.on("data", (chunk: Buffer) => {
+        // Reset reconnect counter — we've successfully received data.
+        stream.reconnectAttempts = 0;
         buffer += chunk.toString("utf-8");
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
@@ -187,6 +192,11 @@ export class PodLogWatcher
             this.logger.log(
               `Log stream ended for pod ${podName} (widget ${widgetId})`,
             );
+            const s = this.activeStreams.get(widgetId);
+            if (s) {
+              s.reconnectAttempts = 0;
+              this.activeStreams.delete(widgetId);
+            }
             resolve();
           });
       });
@@ -205,6 +215,16 @@ export class PodLogWatcher
           });
           resolve();
         });
+      });
+
+      // `destroy()` without an error arg emits 'close' but not 'end'/'error'.
+      // Without this listener an aborted stream's promise would never resolve.
+      // Note: do NOT delete the activeStreams entry here — for the error path,
+      // 'close' fires before the reconnect microtask runs, and deleting would
+      // race with attemptReconnect. Callers that abort (shutdown, pod
+      // terminated) already delete the entry themselves.
+      logStream.on("close", () => {
+        resolve();
       });
 
       stream.abort.signal.addEventListener("abort", () => {
