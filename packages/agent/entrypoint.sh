@@ -8,8 +8,8 @@ cat > /home/agent/.pi/agent/models.json << EOF
   "providers": {
     "custom-anthropic": {
       "baseUrl": "${PI_PROVIDER_BASE_URL}",
-      "api": "anthropic-messages",
       "apiKey": "${PI_PROVIDER_API_KEY}",
+      "api": "anthropic-messages",
       "models": [
         {
           "id": "claude-sonnet-4-6",
@@ -45,6 +45,7 @@ Rules:
 The prompt below describes what the widget should display.
 AGENTSEOF
 
+echo 'PROGRESS {"step":"generating","message":"Writing Widget.tsx…"}'
 echo "==> Running pi agent"
 pi --mode json \
   --provider custom-anthropic \
@@ -64,6 +65,7 @@ if [ ! -f src/Widget.tsx ]; then
   exit 1
 fi
 
+echo 'PROGRESS {"step":"building","message":"Bundling widget…"}'
 echo "==> Building artifact"
 node_modules/.bin/vite build && node scripts/copy-manifest.mjs
 
@@ -73,6 +75,9 @@ if [ ! -f dist/widget.js ] || [ ! -f dist/manifest.json ]; then
   exit 1
 fi
 
+echo 'PROGRESS {"step":"verifying","message":"Verifying build output…"}'
+
+echo 'PROGRESS {"step":"uploading","message":"Uploading to storage…"}'
 echo "==> Uploading artifacts to Garage"
 node /upload.mjs
 
