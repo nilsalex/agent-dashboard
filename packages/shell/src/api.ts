@@ -9,6 +9,14 @@ export interface WidgetRecord {
   error?: string;
 }
 
+export type ProgressStep = "generating" | "building" | "verifying" | "uploading";
+
+export interface ProgressEvent {
+  step: ProgressStep;
+  message: string;
+  ts: string;
+}
+
 const API_BASE = "/api";
 
 export async function listWidgets(): Promise<WidgetRecord[]> {
@@ -30,6 +38,12 @@ export async function createWidget(prompt: string): Promise<WidgetRecord> {
 export async function getWidget(id: string): Promise<WidgetRecord> {
   const res = await fetch(`${API_BASE}/widgets/${id}`);
   if (!res.ok) throw new Error(`getWidget: ${res.status}`);
+  return res.json();
+}
+
+export async function getWidgetProgress(id: string): Promise<ProgressEvent[]> {
+  const res = await fetch(`${API_BASE}/widgets/${id}/progress`);
+  if (!res.ok) throw new Error(`getWidgetProgress: ${res.status}`);
   return res.json();
 }
 
