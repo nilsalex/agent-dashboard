@@ -7,6 +7,7 @@ QC_IMAGE="agent-dashboard-qc:dev"
 BUILDER_IMAGE="agent-dashboard-builder:dev"
 FQC_IMAGE="agent-dashboard-fqc:dev"
 UPLOADER_IMAGE="agent-dashboard-uploader:dev"
+SHIPPER_IMAGE="progress-shipper:dev"
 CLUSTER_NAME="agent-dashboard"
 
 build_and_load () {
@@ -24,5 +25,6 @@ build_and_load "$QC_IMAGE" "packages/qc/Dockerfile"
 build_and_load "$BUILDER_IMAGE" "packages/widget-skeleton/Dockerfile"
 build_and_load "$FQC_IMAGE" "packages/fqc/Dockerfile"
 build_and_load "$UPLOADER_IMAGE" "packages/uploader/Dockerfile"
+build_and_load "$SHIPPER_IMAGE" "packages/progress-shipper/Dockerfile"
 
 echo "==> Done. All images available in cluster."
