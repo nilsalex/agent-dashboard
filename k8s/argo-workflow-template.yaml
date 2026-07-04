@@ -18,41 +18,236 @@ spec:
         value: ""
       - name: previous-widget
         value: ""
+  volumeClaimTemplates:
+    - metadata:
+        name: workspace
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
   templates:
+
     - name: main
+      inputs:
+        parameters:
+          - name: widget-id
+          - name: prompt
+          - name: attempt
+          - name: max-attempts
+          - name: error-context
+          - name: previous-widget
+      steps:
+        - - name: retry-wrapper
+            template: retry-wrapper
+            arguments:
+              parameters:
+                - name: widget-id
+                  value: "{{inputs.parameters.widget-id}}"
+                - name: prompt
+                  value: "{{inputs.parameters.prompt}}"
+                - name: attempt
+                  value: "{{inputs.parameters.attempt}}"
+                - name: max-attempts
+                  value: "{{inputs.parameters.max-attempts}}"
+                - name: error-context
+                  value: "{{inputs.parameters.error-context}}"
+                - name: previous-widget
+                  value: "{{inputs.parameters.previous-widget}}"
+
+    - name: retry-wrapper
+      inputs:
+        parameters:
+          - name: widget-id
+          - name: prompt
+          - name: attempt
+          - name: max-attempts
+          - name: error-context
+          - name: previous-widget
       steps:
         - - name: generate
             template: generate
+            arguments:
+              parameters:
+                - name: widget-id
+                  value: "{{inputs.parameters.widget-id}}"
+                - name: prompt
+                  value: "{{inputs.parameters.prompt}}"
+                - name: attempt
+                  value: "{{inputs.parameters.attempt}}"
+                - name: error-context
+                  value: "{{inputs.parameters.error-context}}"
+                - name: previous-widget
+                  value: "{{inputs.parameters.previous-widget}}"
+
+        - - name: static-qc
+            template: static-qc
+            when: "{{steps.generate.status}} == Succeeded"
+
+        - - name: build
+            template: build
+            when: "{{steps.static-qc.status}} == Succeeded"
+
+        - - name: functional-qc
+            template: functional-qc
+            when: "{{steps.build.status}} == Succeeded"
+
+        - - name: upload
+            template: upload
+            arguments:
+              parameters:
+                - name: widget-id
+                  value: "{{inputs.parameters.widget-id}}"
+            when: "{{steps.functional-qc.status}} == Succeeded"
+
+        - - name: retry-or-done
+            template: retry-wrapper
+            when: >-
+              {{= steps.generate.status != 'Succeeded' ||
+              (steps.static-qc.status == 'Failed' || steps.static-qc.status == 'Error') ||
+              (steps.build.status == 'Failed' || steps.build.status == 'Error') ||
+              (steps.functional-qc.status == 'Failed' || steps.functional-qc.status == 'Error')}}
+            arguments:
+              parameters:
+                - name: widget-id
+                  value: "{{inputs.parameters.widget-id}}"
+                - name: prompt
+                  value: "{{inputs.parameters.prompt}}"
+                - name: attempt
+                  value: "{{=asInt(inputs.parameters.attempt) + 1}}"
+                - name: max-attempts
+                  value: "{{inputs.parameters.max-attempts}}"
+                - name: error-context
+                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : (steps.static-qc.status != 'Succeeded' && steps.static-qc.status != '' ? (steps.static-qc.outputs.result ?? 'static-qc failed') : (steps.build.status != 'Succeeded' && steps.build.status != '' ? (steps.build.outputs.result ?? 'build failed') : (steps.functional-qc.outputs.result ?? 'functional-qc failed')))}}"
+                - name: previous-widget
+                  value: "{{steps.generate.outputs.parameters.widget-src}}"
 
     - name: generate
+      inputs:
+        parameters:
+          - name: widget-id
+          - name: prompt
+          - name: attempt
+          - name: error-context
+          - name: previous-widget
       container:
         image: agent-dashboard-agent:dev
         imagePullPolicy: Never
-        command: ["/entrypoint.sh"]
+        command: ["/bin/sh", "-c"]
+        args:
+          - >-
+            /entrypoint.sh &&
+            echo "==> Capturing Widget.tsx for retry context" &&
+            cp /workspace/src/Widget.tsx /tmp/widget-src.txt
         env:
           - name: WIDGET_ID
-            value: "{{workflow.parameters.widget-id}}"
+            value: "{{inputs.parameters.widget-id}}"
           - name: PROMPT
-            value: "{{workflow.parameters.prompt}}"
+            value: "{{inputs.parameters.prompt}}"
           - name: ATTEMPT
-            value: "{{workflow.parameters.attempt}}"
+            value: "{{inputs.parameters.attempt}}"
           - name: ERROR_CONTEXT
-            value: "{{workflow.parameters.error-context}}"
+            value: "{{inputs.parameters.error-context}}"
           - name: PREVIOUS_WIDGET
-            value: "{{workflow.parameters.previous-widget}}"
+            value: "{{inputs.parameters.previous-widget}}"
+        envFrom:
+          - secretRef:
+              name: agent-llm-credentials
+        resources:
+          requests:
+            cpu: "1"
+            memory: 2Gi
+          limits:
+            cpu: "2"
+            memory: 4Gi
+        volumeMounts:
+          - name: workspace
+            mountPath: /workspace
+      outputs:
+        parameters:
+          - name: widget-src
+            valueFrom:
+              path: /tmp/widget-src.txt
+
+    - name: static-qc
+      container:
+        image: agent-dashboard-qc:dev
+        imagePullPolicy: Never
+        command: ["/bin/sh", "-c"]
+        args:
+          - >-
+            echo 'PROGRESS {"step":"static-qc","message":"Running static analysis…"}' &&
+            node /qc/src/run.mjs /workspace/src/Widget.tsx
+        resources:
+          requests:
+            cpu: "200m"
+            memory: 256Mi
+          limits:
+            cpu: "500m"
+            memory: 512Mi
+        volumeMounts:
+          - name: workspace
+            mountPath: /workspace
+
+    - name: build
+      container:
+        image: agent-dashboard-builder:dev
+        imagePullPolicy: Never
+        command: ["/build-entrypoint.sh"]
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 1Gi
+          limits:
+            cpu: "1"
+            memory: 2Gi
+        volumeMounts:
+          - name: workspace
+            mountPath: /workspace
+
+    - name: functional-qc
+      container:
+        image: agent-dashboard-fqc:dev
+        imagePullPolicy: Never
+        command: ["/bin/sh", "-c"]
+        args:
+          - >-
+            node /fqc/run-tests.mjs /workspace/dist/widget.js /workspace/dist/manifest.json /fqc/harness.html /fqc/mock-sdk.js
+        resources:
+          requests:
+            cpu: "1"
+            memory: 2Gi
+          limits:
+            cpu: "2"
+            memory: 4Gi
+        volumeMounts:
+          - name: workspace
+            mountPath: /workspace
+
+    - name: upload
+      inputs:
+        parameters:
+          - name: widget-id
+      container:
+        image: agent-dashboard-uploader:dev
+        imagePullPolicy: Never
+        env:
+          - name: WIDGET_ID
+            value: "{{inputs.parameters.widget-id}}"
           - name: GARAGE_ENDPOINT
             value: "http://garage.garage.svc.cluster.local:3900"
           - name: GARAGE_BUCKET
             value: "widgets"
         envFrom:
           - secretRef:
-              name: agent-llm-credentials
-          - secretRef:
               name: garage-credentials
         resources:
           requests:
-            cpu: "500m"
-            memory: "1Gi"
+            cpu: "100m"
+            memory: 128Mi
           limits:
-            cpu: "2"
-            memory: "4Gi"
+            cpu: "200m"
+            memory: 256Mi
+        volumeMounts:
+          - name: workspace
+            mountPath: /workspace
