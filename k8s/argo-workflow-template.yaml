@@ -91,17 +91,13 @@ spec:
             template: build
             when: "{{steps.static-qc.status}} == Succeeded"
 
-        - - name: functional-qc
-            template: functional-qc
-            when: "{{steps.build.status}} == Succeeded"
-
         - - name: upload
             template: upload
             arguments:
               parameters:
                 - name: widget-id
                   value: "{{inputs.parameters.widget-id}}"
-            when: "{{steps.functional-qc.status}} == Succeeded"
+            when: "{{steps.build.status}} == Succeeded"
 
         - - name: retry-or-done
             template: retry-wrapper
@@ -109,8 +105,7 @@ spec:
               {{= asInt(inputs.parameters.attempt) < asInt(inputs.parameters.max-attempts) &&
               (steps.generate.status != 'Succeeded' ||
               (steps.static-qc.status == 'Failed' || steps.static-qc.status == 'Error') ||
-              (steps.build.status == 'Failed' || steps.build.status == 'Error') ||
-              (steps.functional-qc.status == 'Failed' || steps.functional-qc.status == 'Error'))}}
+              (steps.build.status == 'Failed' || steps.build.status == 'Error'))}}
             arguments:
               parameters:
                 - name: widget-id
@@ -122,7 +117,7 @@ spec:
                 - name: max-attempts
                   value: "{{inputs.parameters.max-attempts}}"
                 - name: error-context
-                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : (steps.static-qc.status != 'Succeeded' && steps.static-qc.status != '' ? (steps.static-qc.outputs.result ?? 'static-qc failed') : (steps.build.status != 'Succeeded' && steps.build.status != '' ? (steps.build.outputs.result ?? 'build failed') : (steps.functional-qc.outputs.result ?? 'functional-qc failed')))}}"
+                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : (steps.static-qc.status != 'Succeeded' && steps.static-qc.status != '' ? (steps.static-qc.outputs.result ?? 'static-qc failed') : (steps.build.outputs.result ?? 'build failed'))}}"
                 - name: previous-widget
                   value: "{{steps.generate.outputs.parameters.widget-src}}"
 

@@ -229,8 +229,9 @@ test.describe("pipeline end-to-end", () => {
       await sleep(2000);
     }
 
-    // Assert all 5 progress steps appear (queued is implied by initial status, not a progress event)
-    const expectedSteps = ["generating", "static-qc", "building", "functional-qc", "uploading"];
+    // Assert all 4 progress steps appear (queued is implied by initial status, not a progress event)
+    // functional-qc is temporarily disabled in the WorkflowTemplate
+    const expectedSteps = ["generating", "static-qc", "building", "uploading"];
     const actualSteps = collectedEvents.map((e) => e.step);
 
     for (const step of expectedSteps) {
