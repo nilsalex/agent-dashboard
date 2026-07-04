@@ -103,10 +103,11 @@ spec:
         - - name: retry-or-done
             template: retry-wrapper
             when: >-
-              {{= steps.generate.status != 'Succeeded' ||
+              {{= asInt(inputs.parameters.attempt) < asInt(inputs.parameters.max-attempts) &&
+              (steps.generate.status != 'Succeeded' ||
               (steps.static-qc.status == 'Failed' || steps.static-qc.status == 'Error') ||
               (steps.build.status == 'Failed' || steps.build.status == 'Error') ||
-              (steps.functional-qc.status == 'Failed' || steps.functional-qc.status == 'Error')}}
+              (steps.functional-qc.status == 'Failed' || steps.functional-qc.status == 'Error'))}}
             arguments:
               parameters:
                 - name: widget-id

@@ -14,6 +14,8 @@ for (const v of ["GARAGE_ENDPOINT","GARAGE_ACCESS_KEY_ID","GARAGE_SECRET_ACCESS_
   if (!process.env[v]) { console.error(`Missing env var: ${v}`); process.exit(1); }
 }
 
+console.log('PROGRESS {"step":"uploading","message":"Uploading to storage…"}');
+
 const client = new S3Client({
   endpoint: GARAGE_ENDPOINT,
   region: "garage",
