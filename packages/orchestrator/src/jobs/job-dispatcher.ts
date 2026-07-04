@@ -2,89 +2,72 @@ import { Injectable } from "@nestjs/common";
 import * as k8s from "@kubernetes/client-node";
 
 export interface K8sClients {
-  batchV1Api: {
-    createNamespacedJob(namespace: string, body: k8s.V1Job): Promise<unknown>;
+  customObjectsApi: {
+    createNamespacedCustomObject(args: {
+      group: string;
+      version: string;
+      namespace: string;
+      plural: string;
+      body: unknown;
+    }): Promise<unknown>;
   };
 }
 
 @Injectable()
 export class JobDispatcher {
-  // Overridable in tests via withClients()
   private clients: K8sClients;
 
   constructor() {
     const kc = new k8s.KubeConfig();
-    kc.loadFromCluster(); // uses in-cluster service account
-    const batchApi = kc.makeApiClient(k8s.BatchV1Api);
+    kc.loadFromCluster();
+    const customObjectsApi = kc.makeApiClient(k8s.CustomObjectsApi);
     this.clients = {
-      batchV1Api: {
-        createNamespacedJob: (namespace: string, body: k8s.V1Job) =>
-          batchApi.createNamespacedJob({ namespace, body }),
+      customObjectsApi: {
+        createNamespacedCustomObject: (args) =>
+          customObjectsApi.createNamespacedCustomObject(args) as Promise<unknown>,
       },
     };
   }
 
-  /** For testing: replace the k8s clients with a mock */
   withClients(clients: K8sClients): this {
     this.clients = clients;
     return this;
   }
 
-  async dispatch(widgetId: string, prompt: string): Promise<void> {
-    const jobName = `widget-agent-${widgetId}`;
-    const garageEndpoint =
-      process.env.GARAGE_ENDPOINT ?? "http://garage.garage.svc.cluster.local:3900";
-
-    const job: k8s.V1Job = {
-      apiVersion: "batch/v1",
-      kind: "Job",
+  async dispatch(widgetId: string, prompt: string, maxAttempts: number = 3): Promise<void> {
+    const workflowName = `widget-${widgetId}`;
+    const workflow = {
+      apiVersion: "argoproj.io/v1alpha1",
+      kind: "Workflow",
       metadata: {
-        name: jobName,
+        name: workflowName,
         namespace: "agent-jobs",
         labels: { "widget-id": widgetId },
       },
       spec: {
-        backoffLimit: 0,
-        activeDeadlineSeconds: 600,
-        ttlSecondsAfterFinished: 300,
-        template: {
-          metadata: {
-            labels: { "widget-id": widgetId },
-          },
-          spec: {
-            restartPolicy: "Never",
-            automountServiceAccountToken: false,
-            securityContext: {
-              runAsNonRoot: true,
-              runAsUser: 65534,
-            },
-            containers: [
-              {
-                name: "agent",
-                image: "agent-dashboard-agent:dev",
-                imagePullPolicy: "Never",
-                env: [
-                  { name: "WIDGET_ID", value: widgetId },
-                  { name: "PROMPT", value: prompt },
-                  { name: "GARAGE_ENDPOINT", value: garageEndpoint },
-                  { name: "GARAGE_BUCKET", value: "widgets" },
-                ],
-                envFrom: [
-                  { secretRef: { name: "agent-llm-credentials" } },
-                  { secretRef: { name: "garage-credentials" } },
-                ],
-                resources: {
-                  requests: { cpu: "500m", memory: "1Gi" },
-                  limits: { cpu: "2", memory: "4Gi" },
-                },
-              },
-            ],
-          },
+        workflowTemplateRef: { name: "widget-pipeline" },
+        arguments: {
+          parameters: [
+            { name: "widget-id", value: widgetId },
+            { name: "prompt", value: prompt },
+            { name: "attempt", value: "1" },
+            { name: "max-attempts", value: String(maxAttempts) },
+            { name: "error-context", value: "" },
+            { name: "previous-widget", value: "" },
+          ],
         },
+        activeDeadlineSeconds: 900,
+        ttlStrategy: { secondsAfterCompletion: 600 },
       },
     };
 
-    await this.clients.batchV1Api.createNamespacedJob("agent-jobs", job);
-    console.log(`Dispatched k8s Job: ${jobName}`);
+    await this.clients.customObjectsApi.createNamespacedCustomObject({
+      group: "argoproj.io",
+      version: "v1alpha1",
+      namespace: "agent-jobs",
+      plural: "workflows",
+      body: workflow,
+    });
+    console.log(`Dispatched Argo Workflow: ${workflowName}`);
   }
 }
