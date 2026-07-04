@@ -121,9 +121,10 @@ export class JobWatcher
         pending.resolve();
       }
       // Clean up the workflow resource — don't wait for TTL
-      await this.deleteWorkflow(widgetId).catch((err) => {
-        console.warn(`Failed to delete workflow for ${widgetId}:`, err);
-      });
+      // TEMPORARILY DISABLED for debugging upload failures
+      // await this.deleteWorkflow(widgetId).catch((err) => {
+      //   console.warn(`Failed to delete workflow for ${widgetId}:`, err);
+      // });
     } catch (err) {
       pending.reject(err instanceof Error ? err : new Error(String(err)));
     }
