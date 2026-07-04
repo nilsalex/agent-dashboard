@@ -30,6 +30,7 @@ export class JobWatcher
   private informer: k8s.Informer<ArgoWorkflow> | undefined;
   private readonly pending = new Map<string, PendingWatch>();
   private readonly kc: k8s.KubeConfig;
+  private customObjectsApi: k8s.CustomObjectsApi | undefined;
 
   constructor(private readonly store: OrchestratorWidgetStore) {
     this.kc = new k8s.KubeConfig();
@@ -37,13 +38,13 @@ export class JobWatcher
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    const customObjectsApi = this.kc.makeApiClient(k8s.CustomObjectsApi);
+    this.customObjectsApi = this.kc.makeApiClient(k8s.CustomObjectsApi);
 
     this.informer = makeInformer<ArgoWorkflow>(
       this.kc,
       "/apis/argoproj.io/v1alpha1/namespaces/agent-jobs/workflows?labelSelector=widget-id",
       () =>
-        customObjectsApi.listNamespacedCustomObject({
+        this.customObjectsApi!.listNamespacedCustomObject({
           group: "argoproj.io",
           version: "v1alpha1",
           namespace: "agent-jobs",
@@ -81,6 +82,18 @@ export class JobWatcher
     });
   }
 
+  /** Delete a running workflow (used when widget is deleted mid-run) */
+  async terminateWorkflow(widgetId: string): Promise<void> {
+    await this.deleteWorkflow(widgetId);
+    // Clean up the pending watch so the queue consumer can continue
+    const pending = this.pending.get(widgetId);
+    if (pending) {
+      this.pending.delete(widgetId);
+      clearTimeout(pending.timeout);
+      pending.resolve();
+    }
+  }
+
   private async handleWorkflowEvent(workflow: ArgoWorkflow): Promise<void> {
     const widgetId = workflow.metadata?.labels?.["widget-id"];
     if (!widgetId) return;
@@ -107,8 +120,25 @@ export class JobWatcher
         console.error(`Widget ${widgetId} failed: ${message}`);
         pending.resolve();
       }
+      // Clean up the workflow resource — don't wait for TTL
+      await this.deleteWorkflow(widgetId).catch((err) => {
+        console.warn(`Failed to delete workflow for ${widgetId}:`, err);
+      });
     } catch (err) {
       pending.reject(err instanceof Error ? err : new Error(String(err)));
     }
+  }
+
+  private async deleteWorkflow(widgetId: string): Promise<void> {
+    if (!this.customObjectsApi) return;
+    const workflowName = `widget-${widgetId}`;
+    await this.customObjectsApi.deleteNamespacedCustomObject({
+      group: "argoproj.io",
+      version: "v1alpha1",
+      namespace: "agent-jobs",
+      plural: "workflows",
+      name: workflowName,
+    });
+    console.log(`Deleted workflow: ${workflowName}`);
   }
 }

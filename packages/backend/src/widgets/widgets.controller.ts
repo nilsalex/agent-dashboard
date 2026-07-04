@@ -73,6 +73,13 @@ export class WidgetsController {
     const record = await this.store.get(id);
     if (!record) throw new NotFoundException();
 
+    // If the widget is still running, signal the orchestrator to terminate the workflow
+    if (record.status === "pending" || record.status === "running") {
+      await this.store.signalDeletion(id).catch((err) => {
+        console.warn(`Failed to signal deletion for ${id}:`, err);
+      });
+    }
+
     // Best-effort delete Garage artifacts
     if (this.artifactLoader && record.artifactKey) {
       await this.artifactLoader.deleteArtifact(record.artifactKey).catch((err) => {

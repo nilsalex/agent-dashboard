@@ -18,10 +18,16 @@ export class QueueConsumer implements OnApplicationBootstrap, OnApplicationShutd
 
   onApplicationBootstrap() {
     this.running = true;
-    this.loopPromise = this.loop().catch((err) => {
-      console.error("Queue consumer fatal error:", err);
-      process.exit(1);
-    });
+    this.loopPromise = Promise.all([
+      this.dispatchLoop().catch((err) => {
+        console.error("Queue consumer fatal error:", err);
+        process.exit(1);
+      }),
+      this.deletionLoop().catch((err) => {
+        console.error("Deletion consumer fatal error:", err);
+        process.exit(1);
+      }),
+    ]).then(() => undefined);
   }
 
   async onApplicationShutdown() {
@@ -29,7 +35,7 @@ export class QueueConsumer implements OnApplicationBootstrap, OnApplicationShutd
     await this.loopPromise;
   }
 
-  private async loop(): Promise<void> {
+  private async dispatchLoop(): Promise<void> {
     console.log("Queue consumer started, waiting for jobs...");
     while (this.running) {
       try {
@@ -42,6 +48,25 @@ export class QueueConsumer implements OnApplicationBootstrap, OnApplicationShutd
       } catch (err) {
         console.error("Queue consumer error:", err);
         await new Promise((r) => setTimeout(r, 1000)); // back off on error
+      }
+    }
+  }
+
+  private async deletionLoop(): Promise<void> {
+    console.log("Deletion consumer started, waiting for deletions...");
+    while (this.running) {
+      try {
+        const result = await this.redis.blpop("widget:deletions", 5);
+        if (!result) continue;
+
+        const [, widgetId] = result;
+        console.log(`Terminating workflow for deleted widget ${widgetId}`);
+        await this.watcher.terminateWorkflow(widgetId).catch((err) => {
+          console.warn(`Failed to terminate workflow for ${widgetId}:`, err);
+        });
+      } catch (err) {
+        console.error("Deletion consumer error:", err);
+        await new Promise((r) => setTimeout(r, 1000));
       }
     }
   }
