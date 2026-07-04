@@ -118,7 +118,7 @@ spec:
                 - name: max-attempts
                   value: "{{inputs.parameters.max-attempts}}"
                 - name: error-context
-                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : (steps.static-qc.status != 'Succeeded' && steps.static-qc.status != '' ? (steps.static-qc.outputs.result ?? 'static-qc failed') : (steps.build.status != 'Succeeded' && steps.build.status != '' ? (steps.build.outputs.result ?? 'build failed') : (steps.upload.outputs.result ?? 'upload failed'))}}"
+                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : steps.static-qc.status != 'Succeeded' && steps.static-qc.status != '' ? (steps.static-qc.outputs.result ?? 'static-qc failed') : steps.build.status != 'Succeeded' && steps.build.status != '' ? (steps.build.outputs.result ?? 'build failed') : (steps.upload.outputs.result ?? 'upload failed')}}"
                 - name: previous-widget
                   value: "{{steps.generate.outputs.parameters.widget-src}}"
 
