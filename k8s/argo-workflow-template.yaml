@@ -4,7 +4,7 @@ metadata:
   name: widget-pipeline
   namespace: agent-jobs
 spec:
-  serviceAccountName: ""  # set per-workflow by dispatcher (uses agent-jobs default)
+  serviceAccountName: widget-agent
   entrypoint: main
   arguments:
     parameters:
