@@ -35,7 +35,7 @@ export class WidgetsController {
     if (!dto.prompt || dto.prompt.trim().length === 0) {
       throw new BadRequestException("prompt is required");
     }
-    return this.store.create(dto.prompt);
+    return this.store.create(dto.prompt, dto.maxAttempts);
   }
 
   @Get(":id/progress")

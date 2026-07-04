@@ -10,6 +10,7 @@ export interface WidgetRecord {
   artifactKey?: string;
   createdAt: string;
   error?: string;
+  maxAttempts?: number;
 }
 
 export interface WidgetArtifact {
@@ -19,7 +20,7 @@ export interface WidgetArtifact {
 
 export interface WidgetStore {
   list(): Promise<WidgetRecord[]>;
-  create(prompt: string): Promise<WidgetRecord>;
+  create(prompt: string, maxAttempts?: number): Promise<WidgetRecord>;
   get(id: string): Promise<WidgetRecord | undefined>;
   getArtifact(id: string): Promise<WidgetArtifact | undefined>;
   delete(id: string): Promise<boolean>;
@@ -39,13 +40,14 @@ export class InMemoryWidgetStore implements WidgetStore {
     return [...this.records.values()];
   }
 
-  async create(prompt: string): Promise<WidgetRecord> {
+  async create(prompt: string, maxAttempts: number = 3): Promise<WidgetRecord> {
     const record: WidgetRecord = {
       id: randomUUID(),
       prompt,
       status: "ready", // in-memory store skips async pipeline — artifact is always ready
       artifactKey: "boilerplate",
       createdAt: new Date().toISOString(),
+      maxAttempts,
     };
     this.records.set(record.id, record);
     return record;
@@ -91,13 +93,14 @@ export class ValkeyWidgetStore implements WidgetStore {
       .filter((r): r is WidgetRecord => r !== null);
   }
 
-  async create(prompt: string): Promise<WidgetRecord> {
+  async create(prompt: string, maxAttempts: number = 3): Promise<WidgetRecord> {
     const id = randomUUID();
     const record: WidgetRecord = {
       id,
       prompt,
       status: "pending",
       createdAt: new Date().toISOString(),
+      maxAttempts,
     };
     const pipeline = this.redis.pipeline();
     pipeline.hset(recordKey(id), recordToHash(record));
@@ -133,6 +136,7 @@ function recordToHash(r: WidgetRecord): Record<string, string> {
   };
   if (r.artifactKey) h.artifactKey = r.artifactKey;
   if (r.error) h.error = r.error;
+  if (r.maxAttempts !== undefined) h.maxAttempts = String(r.maxAttempts);
   return h;
 }
 
@@ -146,5 +150,6 @@ function hashToRecord(h: Record<string, string>): WidgetRecord | null {
     createdAt: h.createdAt,
     artifactKey: h.artifactKey,
     error: h.error,
+    maxAttempts: h.maxAttempts ? Number(h.maxAttempts) : undefined,
   };
 }

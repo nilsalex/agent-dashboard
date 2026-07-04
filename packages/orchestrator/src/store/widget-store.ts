@@ -9,6 +9,7 @@ export interface WidgetRecord {
   artifactKey?: string;
   createdAt: string;
   error?: string;
+  maxAttempts?: number;
 }
 
 export class OrchestratorWidgetStore {
@@ -24,6 +25,7 @@ export class OrchestratorWidgetStore {
       createdAt: data.createdAt,
       artifactKey: data.artifactKey,
       error: data.error,
+      maxAttempts: data.maxAttempts ? Number(data.maxAttempts) : undefined,
     };
   }
 
