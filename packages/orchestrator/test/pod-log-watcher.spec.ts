@@ -25,7 +25,11 @@ describe("PodLogWatcher", () => {
     mockLogMethod = vi.fn();
 
     mockKubeConfig = {
-      makeApiClient: vi.fn(),
+      makeApiClient: vi.fn().mockReturnValue({
+        readNamespacedPod: vi.fn().mockResolvedValue({
+          status: { phase: "Running" },
+        }),
+      }),
     };
 
     // Mock the Log class by replacing its prototype's log method

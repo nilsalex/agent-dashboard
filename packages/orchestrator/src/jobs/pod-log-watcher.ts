@@ -146,10 +146,25 @@ export class PodLogWatcher
     const logger = new k8s.Log(this.kc);
     const logStream = new PassThrough();
 
+    // Check if the pod is still running or already completed
+    let isCompleted = false;
+    try {
+      const coreApi = this.kc.makeApiClient(k8s.CoreV1Api);
+      const pod = await coreApi.readNamespacedPod({ name: podName, namespace: NAMESPACE });
+      isCompleted = pod.status?.phase === "Succeeded" || pod.status?.phase === "Failed";
+    } catch {
+      // Pod doesn't exist — don't reconnect
+      this.logger.warn(`Pod ${podName} not found`);
+      this.activeStreams.delete(widgetId);
+      return;
+    }
+
     let abortController: AbortController;
     try {
+      // For completed pods: read all logs without following (no stream, just dump)
+      // For running pods: follow the log stream
       abortController = await logger.log(NAMESPACE, podName, "main", logStream, {
-        follow: true,
+        follow: !isCompleted,
       });
     } catch (err) {
       // Pod doesn't exist (404) or is already deleted — don't reconnect
