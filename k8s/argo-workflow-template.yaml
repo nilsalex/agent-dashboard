@@ -40,6 +40,10 @@ spec:
             value: "{{workflow.parameters.error-context}}"
           - name: PREVIOUS_WIDGET
             value: "{{workflow.parameters.previous-widget}}"
+          - name: GARAGE_ENDPOINT
+            value: "http://garage.garage.svc.cluster.local:3900"
+          - name: GARAGE_BUCKET
+            value: "widgets"
         envFrom:
           - secretRef:
               name: agent-llm-credentials
