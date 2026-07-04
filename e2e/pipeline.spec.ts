@@ -1,0 +1,206 @@
+import { test, expect, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+
+const API_BASE = "http://localhost:3001/api";
+
+interface WidgetRecord {
+  id: string;
+  prompt: string;
+  status: "pending" | "running" | "ready" | "failed";
+  artifactKey?: string;
+  createdAt: string;
+  error?: string;
+}
+
+interface ProgressEvent {
+  step: string;
+  message: string;
+  ts: string;
+}
+
+const createdWidgetIds: string[] = [];
+
+async function createWidget(prompt: string): Promise<WidgetRecord> {
+  const res = await fetch(`${API_BASE}/widgets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+  });
+  if (!res.ok) throw new Error(`createWidget: ${res.status}`);
+  const widget = await res.json() as WidgetRecord;
+  createdWidgetIds.push(widget.id);
+  return widget;
+}
+
+async function getWidget(id: string): Promise<WidgetRecord> {
+  const res = await fetch(`${API_BASE}/widgets/${id}`);
+  if (!res.ok) throw new Error(`getWidget: ${res.status}`);
+  return res.json() as Promise<WidgetRecord>;
+}
+
+async function getWidgetProgress(id: string): Promise<ProgressEvent[]> {
+  const res = await fetch(`${API_BASE}/widgets/${id}/progress`);
+  if (!res.ok) throw new Error(`getWidgetProgress: ${res.status}`);
+  return res.json() as Promise<ProgressEvent[]>;
+}
+
+async function deleteWidget(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/widgets/${id}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) throw new Error(`deleteWidget: ${res.status}`);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function waitForStatus(
+  id: string,
+  target: WidgetRecord["status"],
+  timeoutMs: number,
+): Promise<WidgetRecord> {
+  const deadline = Date.now() + timeoutMs;
+  let delay = 500;
+  while (Date.now() < deadline) {
+    const widget = await getWidget(id);
+    if (widget.status === target) return widget;
+    if (widget.status === "failed" && target !== "failed") {
+      throw new Error(
+        `Widget ${id} failed before reaching ${target}: ${widget.error ?? "no error"}`,
+      );
+    }
+    await sleep(delay);
+    delay = Math.min(delay * 1.5, 5000);
+  }
+  throw new Error(`Widget ${id} did not reach ${target} within ${timeoutMs}ms`);
+}
+
+async function waitForProgress(
+  id: string,
+  step: string,
+  timeoutMs: number,
+): Promise<ProgressEvent> {
+  const deadline = Date.now() + timeoutMs;
+  let delay = 500;
+  while (Date.now() < deadline) {
+    const events = await getWidgetProgress(id);
+    const found = events.find((e) => e.step === step);
+    if (found) return found;
+    await sleep(delay);
+    delay = Math.min(delay * 1.5, 5000);
+  }
+  throw new Error(`Widget ${id} did not produce a "${step}" progress event within ${timeoutMs}ms`);
+}
+
+async function pingBackend(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/widgets`);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function argoCrdExists(): boolean {
+  try {
+    execFileSync("kubectl", ["get", "crd", "workflows.argoproj.io"], {
+      stdio: "ignore",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function workflowExists(widgetId: string): boolean {
+  try {
+    execFileSync(
+      "kubectl",
+      ["get", "workflow", `widget-${widgetId}`, "-n", "agent-jobs"],
+      { stdio: "ignore" },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function loadWidgetInHarness(widgetId: string, page: Page): Promise<void> {
+  const widgetJsUrl = `${API_BASE}/widgets/${widgetId}.js`;
+  const consoleErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("pageerror", (err) => consoleErrors.push(err.message));
+
+  const html = `<!doctype html>
+<html><body>
+  <div id="root"></div>
+  <script src="${widgetJsUrl}"></script>
+  <script type="module">
+    const mockSdk = {
+      weather: { async getCurrent() { return { location: "Test City", temperatureC: 21, windSpeedKmh: 12, weatherCode: 0, observedAt: "2026-01-01T00:00:00Z" }; } },
+      persistence: { async get() { return undefined; }, async set() {} },
+      navigate() {},
+      theme: { mode: "light" },
+    };
+    window.AiWidgetBundle.register(mockSdk);
+    const el = document.createElement("ai-widget");
+    document.getElementById("root").appendChild(el);
+  </script>
+</body></html>`;
+
+  await page.setContent(html);
+  await page.waitForSelector("ai-widget", { timeout: 15_000 });
+
+  const childCount = await page.locator("ai-widget").evaluate((el) => {
+    const root = el.shadowRoot;
+    return root ? root.children.length : 0;
+  });
+  expect(childCount).toBeGreaterThan(0);
+  expect(consoleErrors).toEqual([]);
+}
+
+test.describe("pipeline end-to-end", () => {
+  test.beforeAll(async () => {
+    const backendOk = await pingBackend();
+    const argoOk = argoCrdExists();
+    test.skip(!backendOk || !argoOk, "No cluster available — run `pnpm cluster:up && pnpm cluster:forward` first");
+
+    // Warn (not skip) if there are stale running widgets
+    const res = await fetch(`${API_BASE}/widgets`);
+    if (res.ok) {
+      const widgets = await res.json() as WidgetRecord[];
+      const running = widgets.filter((w) => w.status === "running");
+      if (running.length > 0) {
+        console.warn(`Warning: ${running.length} widget(s) in "running" state — cluster may be congested from a previous run`);
+      }
+    }
+  });
+
+  test.afterAll(async () => {
+    for (const id of createdWidgetIds) {
+      await deleteWidget(id).catch(() => {});
+    }
+  });
+
+  test("happy path: prompt reaches ready and widget renders", async ({ page }) => {
+    test.setTimeout(300_000); // 5 min
+
+    const widget = await createWidget(
+      "Show the current weather in Berlin as a card with temperature and wind speed.",
+    );
+
+    const ready = await waitForStatus(widget.id, "ready", 300_000);
+    expect(ready.status).toBe("ready");
+    expect(ready.artifactKey).toBeDefined();
+
+    // The built widget should be fetchable
+    const jsRes = await fetch(`${API_BASE}/widgets/${widget.id}.js`);
+    expect(jsRes.ok).toBe(true);
+    const jsContent = await jsRes.text();
+    expect(jsContent.length).toBeGreaterThan(0);
+
+    // Load it in a browser and verify it renders
+    await loadWidgetInHarness(widget.id, page);
+  });
+});
