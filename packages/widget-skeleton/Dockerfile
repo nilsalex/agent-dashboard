@@ -31,6 +31,9 @@ RUN cp -r /build/packages/widget-skeleton/. . && \
 FROM node:24-slim
 
 COPY --from=builder /skeleton/node_modules /node_modules
+# tsconfig.base.json is referenced as ../../tsconfig.base.json from /workspace/tsconfig.json
+# (/workspace/../../tsconfig.base.json = /tsconfig.base.json)
+COPY tsconfig.base.json /tsconfig.base.json
 COPY packages/widget-skeleton/scripts/build-entrypoint.sh /build-entrypoint.sh
 RUN chmod +x /build-entrypoint.sh
 
