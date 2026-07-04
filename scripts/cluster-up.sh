@@ -113,7 +113,9 @@ helm repo add argo https://argoproj.github.io/argo-helm --force-update
 helm install argo-workflows argo/argo-workflows \
   --namespace argo \
   --create-namespace \
-  --set singleNamespace=true \
+  --set singleNamespace=false \
+  --set workflowNamespace=agent-jobs \
+  --set controller.workflowNamespaces="{agent-jobs}" \
   --wait --timeout 120s
 
 # ── Images ────────────────────────────────────────────────────────────────────
