@@ -6,6 +6,9 @@ metadata:
 spec:
   serviceAccountName: widget-agent
   entrypoint: main
+  podMetadata:
+    labels:
+      widget-id: "{{workflow.parameters.widget-id}}"
   arguments:
     parameters:
       - name: widget-id

@@ -138,6 +138,7 @@ export class PodLogWatcher
     const logStream = (await coreApi.readNamespacedPodLog({
       name: podName,
       namespace: NAMESPACE,
+      container: "main",
       follow: true,
       sinceTime: stream.lastLineTs,
     } as Parameters<typeof coreApi.readNamespacedPodLog>[0])) as unknown as NodeJS.ReadableStream;
