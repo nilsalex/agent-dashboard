@@ -178,9 +178,8 @@ test.describe("pipeline end-to-end", () => {
   });
 
   test.afterAll(async () => {
-    for (const id of createdWidgetIds) {
-      await deleteWidget(id).catch(() => {});
-    }
+    // Don't delete widgets — leave them for debugging.
+    // The orchestrator's workflow GC handles cleanup.
   });
 
   test("happy path: prompt reaches ready and widget renders", async ({ page }) => {
