@@ -248,4 +248,45 @@ test.describe("pipeline end-to-end", () => {
       expect(evt.message, `Step "${evt.step}" has empty message`).toBeTruthy();
     }
   });
+
+  test("retry loop: QC failure triggers retry then fails after max-attempts", async () => {
+    test.setTimeout(600_000); // 10 min
+
+    // Prompt engineered to fail QC: asks for window.fetch, which is forbidden
+    // by the static QC rules (no browser globals, no network APIs).
+    const widget = await createWidget(
+      "Write a widget that calls window.fetch to get weather data from an API and displays it as a card with temperature.",
+    );
+
+    // Collect progress events while waiting for failure
+    const collectedEvents: ProgressEvent[] = [];
+    const deadline = Date.now() + 600_000;
+    while (Date.now() < deadline) {
+      const events = await getWidgetProgress(widget.id);
+      for (const evt of events) {
+        if (!collectedEvents.find((e) => e.ts === evt.ts && e.step === evt.step)) {
+          collectedEvents.push(evt);
+        }
+      }
+      const widgetNow = await getWidget(widget.id);
+      if (widgetNow.status === "failed") break;
+      if (widgetNow.status === "ready") {
+        // LLM wrote a clean widget despite the adversarial prompt — test can't verify retry
+        test.skip(true, "LLM produced a QC-compliant widget — retry behavior not exercised");
+      }
+      await sleep(2000);
+    }
+
+    // Assert the widget reached failed status
+    const final = await getWidget(widget.id);
+    expect(final.status).toBe("failed");
+    expect(final.error, "Widget should have a non-empty error").toBeTruthy();
+
+    // Assert generating appears at least twice (indicating at least one retry)
+    const generatingEvents = collectedEvents.filter((e) => e.step === "generating");
+    expect(
+      generatingEvents.length,
+      `Expected at least 2 "generating" events (retry), got ${generatingEvents.length}: ${JSON.stringify(collectedEvents.map((e) => e.step))}`,
+    ).toBeGreaterThanOrEqual(2);
+  });
 });
