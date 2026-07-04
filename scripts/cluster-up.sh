@@ -107,6 +107,15 @@ stringData:
   GARAGE_SECRET_ACCESS_KEY: "${SECRET_KEY}"
 EOF
 
+# ── Argo Workflows ────────────────────────────────────────────────────────────
+echo "==> Installing Argo Workflows via Helm"
+helm repo add argo https://argoproj.github.io/argo-helm --force-update
+helm install argo-workflows argo/argo-workflows \
+  --namespace argo \
+  --create-namespace \
+  --set singleNamespace=true \
+  --wait --timeout 120s
+
 # ── Images ────────────────────────────────────────────────────────────────────
 echo "==> Building and loading images"
 "$(dirname "$0")/image-build.sh"
