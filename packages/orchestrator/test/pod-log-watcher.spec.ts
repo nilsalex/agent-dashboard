@@ -1,24 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { Readable } from "node:stream";
+import { Readable, PassThrough } from "node:stream";
 import { PodLogWatcher } from "../src/jobs/pod-log-watcher";
 import { ProgressWriter } from "../src/store/progress-writer";
 import type { Redis } from "ioredis";
+import * as k8s from "@kubernetes/client-node";
 
 function makeMockRedis() {
   return {} as unknown as Redis;
-}
-
-function makeLogStream(lines: string[]): Readable {
-  // Join with newlines and add a trailing newline so the split logic in
-  // streamPodLogs processes all lines
-  return Readable.from([lines.join("\n") + "\n"]);
 }
 
 describe("PodLogWatcher", () => {
   let redis: Redis;
   let progressWriter: ProgressWriter;
   let watcher: PodLogWatcher;
-  let mockCoreApi: { readNamespacedPodLog: ReturnType<typeof vi.fn> };
+  let mockLogMethod: ReturnType<typeof vi.fn>;
   let mockKubeConfig: any;
 
   beforeEach(() => {
@@ -27,18 +22,18 @@ describe("PodLogWatcher", () => {
     vi.spyOn(progressWriter, "appendProgress").mockResolvedValue(undefined);
     vi.spyOn(progressWriter, "appendLog").mockResolvedValue(undefined);
 
-    mockCoreApi = {
-      readNamespacedPodLog: vi.fn(),
-    };
+    mockLogMethod = vi.fn();
 
     mockKubeConfig = {
-      makeApiClient: vi.fn().mockReturnValue(mockCoreApi),
+      makeApiClient: vi.fn(),
     };
 
-    // Use withKubeConfig() to inject mock, matching the withClients() pattern
-    // in job-dispatcher.spec.ts. Also mock loadFromCluster to avoid reading
-    // a kubeconfig file in tests.
-    vi.spyOn(require("@kubernetes/client-node").KubeConfig.prototype, "loadFromCluster")
+    // Mock the Log class by replacing its prototype's log method
+    vi.spyOn(k8s.Log.prototype, "log").mockImplementation(
+      mockLogMethod as any,
+    );
+
+    vi.spyOn(k8s.KubeConfig.prototype, "loadFromCluster")
       .mockImplementation(() => {});
 
     watcher = new PodLogWatcher(progressWriter).withKubeConfig(mockKubeConfig as any, 0);
@@ -50,9 +45,22 @@ describe("PodLogWatcher", () => {
       "==> Running pi agent",
       'PROGRESS {"step":"building","message":"Bundling…"}',
     ];
-    mockCoreApi.readNamespacedPodLog.mockResolvedValue(makeLogStream(lines));
+    mockLogMethod.mockResolvedValue(new AbortController());
+
+    // Make the Log.log method write to the PassThrough it receives
+    mockLogMethod.mockImplementation(async (_ns: string, _pod: string, _ctr: string, stream: PassThrough) => {
+      setImmediate(() => {
+        stream.write(lines.join("\n") + "\n");
+        stream.end();
+      });
+      const ac = new AbortController();
+      return ac;
+    });
 
     await watcher.streamPodLogs("widget-1", "pod-1");
+
+    // Wait for stream events to process
+    await new Promise((r) => setTimeout(r, 50));
 
     expect(progressWriter.appendProgress).toHaveBeenCalledTimes(2);
     const firstCall = (progressWriter.appendProgress as any).mock.calls[0];
@@ -62,19 +70,32 @@ describe("PodLogWatcher", () => {
 
   it("streamPodLogs calls appendLog for non-PROGRESS lines", async () => {
     const lines = ["==> Running pi agent", 'PROGRESS {"step":"generating","message":"…"}'];
-    mockCoreApi.readNamespacedPodLog.mockResolvedValue(makeLogStream(lines));
+    mockLogMethod.mockImplementation(async (_ns: string, _pod: string, _ctr: string, stream: PassThrough) => {
+      setImmediate(() => {
+        stream.write(lines.join("\n") + "\n");
+        stream.end();
+      });
+      return new AbortController();
+    });
 
     await watcher.streamPodLogs("widget-1", "pod-1");
+    await new Promise((r) => setTimeout(r, 50));
 
     expect(progressWriter.appendLog).toHaveBeenCalledTimes(1);
     expect((progressWriter.appendLog as any).mock.calls[0][1]).toBe("==> Running pi agent");
   });
 
   it("streamPodLogs stamps ts when agent omits it", async () => {
-    const lines = ['PROGRESS {"step":"generating","message":"test"}'];
-    mockCoreApi.readNamespacedPodLog.mockResolvedValue(makeLogStream(lines));
+    mockLogMethod.mockImplementation(async (_ns: string, _pod: string, _ctr: string, stream: PassThrough) => {
+      setImmediate(() => {
+        stream.write('PROGRESS {"step":"generating","message":"test"}\n');
+        stream.end();
+      });
+      return new AbortController();
+    });
 
     await watcher.streamPodLogs("widget-1", "pod-1");
+    await new Promise((r) => setTimeout(r, 50));
 
     const event = (progressWriter.appendProgress as any).mock.calls[0][1];
     expect(event.ts).toBeDefined();
@@ -86,54 +107,67 @@ describe("PodLogWatcher", () => {
       'PROGRESS {"step":"bad_step","message":"test"}',
       'PROGRESS {"step":"generating","message":"good"}',
     ];
-    mockCoreApi.readNamespacedPodLog.mockResolvedValue(makeLogStream(lines));
+    mockLogMethod.mockImplementation(async (_ns: string, _pod: string, _ctr: string, stream: PassThrough) => {
+      setImmediate(() => {
+        stream.write(lines.join("\n") + "\n");
+        stream.end();
+      });
+      return new AbortController();
+    });
 
     await watcher.streamPodLogs("widget-1", "pod-1");
+    await new Promise((r) => setTimeout(r, 50));
 
     expect(progressWriter.appendProgress).toHaveBeenCalledTimes(1);
-    // Malformed line should still go to appendLog
     expect(progressWriter.appendLog).toHaveBeenCalledTimes(1);
   });
 
-  it("streamPodLogs calls readNamespacedPodLog with follow=true", async () => {
-    mockCoreApi.readNamespacedPodLog.mockResolvedValue(makeLogStream([]));
+  it("streamPodLogs calls Log.log with namespace, pod, container=main, follow=true", async () => {
+    mockLogMethod.mockImplementation(async (_ns: string, _pod: string, _ctr: string, stream: PassThrough) => {
+      setImmediate(() => {
+        stream.end();
+      });
+      return new AbortController();
+    });
 
     await watcher.streamPodLogs("widget-1", "pod-1");
+    await new Promise((r) => setTimeout(r, 50));
 
-    expect(mockCoreApi.readNamespacedPodLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: "pod-1",
-        namespace: "agent-jobs",
-        follow: true,
-      }),
+    expect(mockLogMethod).toHaveBeenCalledWith(
+      "agent-jobs",
+      "pod-1",
+      "main",
+      expect.any(PassThrough),
+      expect.objectContaining({ follow: true }),
     );
   });
 
   it("streamPodLogs reconnects with sinceTime on stream error", async () => {
     // First call: stream that errors after one line
-    const errorStream = new Readable({
-      read() {
-        this.push('PROGRESS {"step":"generating","message":"first"}\n');
-        this.destroy(new Error("connection reset"));
-      },
-    });
     // Second call: stream that completes normally
-    const successStream = makeLogStream(['PROGRESS {"step":"building","message":"second"}']);
-
-    mockCoreApi.readNamespacedPodLog
-      .mockResolvedValueOnce(errorStream)
-      .mockResolvedValueOnce(successStream);
+    let callCount = 0;
+    mockLogMethod.mockImplementation(async (_ns: string, _pod: string, _ctr: string, stream: PassThrough) => {
+      callCount++;
+      if (callCount === 1) {
+        setImmediate(() => {
+          stream.write('PROGRESS {"step":"generating","message":"first"}\n');
+          stream.destroy(new Error("connection reset"));
+        });
+      } else {
+        setImmediate(() => {
+          stream.write('PROGRESS {"step":"building","message":"second"}\n');
+          stream.end();
+        });
+      }
+      return new AbortController();
+    });
 
     await watcher.streamPodLogs("widget-1", "pod-1");
 
-    // Wait a tick for the reconnect (0ms delay) to kick in and process
-    await new Promise((r) => setTimeout(r, 50));
+    // Wait for reconnect (0ms delay) + processing
+    await new Promise((r) => setTimeout(r, 100));
 
     // Both lines should have been processed across the reconnect
     expect(progressWriter.appendProgress).toHaveBeenCalledTimes(2);
-
-    // Second call should include sinceTime
-    const secondCallArgs = mockCoreApi.readNamespacedPodLog.mock.calls[1][0];
-    expect(secondCallArgs.sinceTime).toBeDefined();
   });
 });

@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import * as k8s from "@kubernetes/client-node";
 import { makeInformer, CHANGE, ERROR } from "@kubernetes/client-node";
+import { PassThrough } from "node:stream";
 import { ProgressWriter } from "../store/progress-writer";
 import { parseLogLine } from "./parse-log-line";
 
@@ -95,8 +96,12 @@ export class PodLogWatcher
 
     const phase = pod.status?.phase;
 
-    // Pod is running — start streaming if not already
-    if (phase === "Running" && !this.activeStreams.has(widgetId)) {
+    // Start streaming for any pod phase (Running, Succeeded, Failed).
+    // Argo pods transition quickly — the informer may first see a pod as
+    // already Succeeded. If we only stream on Running, we miss all logs.
+    // If a different pod for the same widget appears (next pipeline step),
+    // switch to it.
+    if (phase && !this.activeStreams.has(widgetId)) {
       this.activeStreams.set(widgetId, {
         abort: new AbortController(),
         podName,
@@ -106,21 +111,24 @@ export class PodLogWatcher
       this.streamPodLogs(widgetId, podName).catch((err) => {
         this.logger.error(`Failed to stream logs for ${widgetId}: ${err}`);
       });
-    }
-
-    // Pod terminated — stop streaming
-    if (phase === "Succeeded" || phase === "Failed") {
-      const stream = this.activeStreams.get(widgetId);
-      if (stream) {
-        stream.abort.abort();
-        this.activeStreams.delete(widgetId);
+    } else if (phase && this.activeStreams.has(widgetId)) {
+      const existing = this.activeStreams.get(widgetId)!;
+      // A new pod for the same widget appeared (next pipeline step) —
+      // switch to the new pod's logs
+      if (existing.podName !== podName) {
+        existing.abort.abort();
+        existing.podName = podName;
+        existing.lastLineTs = undefined;
+        existing.reconnectAttempts = 0;
+        existing.abort = new AbortController();
+        this.streamPodLogs(widgetId, podName).catch((err) => {
+          this.logger.error(`Failed to stream logs for ${widgetId}: ${err}`);
+        });
       }
     }
   }
 
   async streamPodLogs(widgetId: string, podName: string): Promise<void> {
-    const coreApi = this.kc.makeApiClient(k8s.CoreV1Api);
-
     // Auto-create the active stream entry if not present (allows direct invocation in tests)
     if (!this.activeStreams.has(widgetId)) {
       this.activeStreams.set(widgetId, {
@@ -135,13 +143,23 @@ export class PodLogWatcher
     // listeners on the same signal across reconnects.
     stream.abort = new AbortController();
 
-    const logStream = (await coreApi.readNamespacedPodLog({
-      name: podName,
-      namespace: NAMESPACE,
-      container: "main",
-      follow: true,
-      sinceTime: stream.lastLineTs,
-    } as Parameters<typeof coreApi.readNamespacedPodLog>[0])) as unknown as NodeJS.ReadableStream;
+    const logger = new k8s.Log(this.kc);
+    const logStream = new PassThrough();
+
+    let abortController: AbortController;
+    try {
+      abortController = await logger.log(NAMESPACE, podName, "main", logStream, {
+        follow: true,
+      });
+    } catch (err) {
+      // Pod doesn't exist (404) or is already deleted — don't reconnect
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Pod ${podName} logs unavailable: ${msg}`);
+      this.activeStreams.delete(widgetId);
+      return;
+    }
+    // Track the underlying abort controller so stream.abort can stop it
+    stream.abort = abortController;
 
     if (!logStream) {
       this.logger.warn(`No log stream returned for pod ${podName}`);
@@ -229,7 +247,7 @@ export class PodLogWatcher
       });
 
       stream.abort.signal.addEventListener("abort", () => {
-        (logStream as any).destroy();
+        logStream.destroy();
       });
     });
   }
