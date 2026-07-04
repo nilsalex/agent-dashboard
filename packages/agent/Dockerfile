@@ -3,11 +3,6 @@ FROM node:24-slim AS builder
 
 RUN npm install -g pnpm@11.5.3
 
-# Install @aws-sdk/client-s3 for upload script
-WORKDIR /sdk
-RUN echo '{"type":"module"}' > package.json && \
-    npm install --ignore-scripts @aws-sdk/client-s3
-
 # Set up a minimal pnpm workspace to resolve @agent-dashboard/runtime
 WORKDIR /build
 COPY pnpm-workspace.yaml ./
@@ -44,15 +39,9 @@ FROM node:24-slim AS runtime
 # Install pi
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
-# Copy AWS SDK into root node_modules so /upload.mjs (ESM) can resolve it
-COPY --from=builder /sdk/node_modules /node_modules
-
 # Copy skeleton (source + npm-installed node_modules) to /skeleton
 COPY --from=builder /skeleton-build /skeleton
 
-
-# Copy upload script
-COPY packages/agent/upload.mjs /upload.mjs
 
 # tsconfig.base.json is referenced as ../../tsconfig.base.json from /workspace/tsconfig.json
 # (/workspace/../../tsconfig.base.json = /tsconfig.base.json)
