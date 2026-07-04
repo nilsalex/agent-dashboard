@@ -168,6 +168,18 @@ spec:
           - name: widget-src
             valueFrom:
               path: /tmp/widget-src.txt
+      sidecars:
+        - name: progress-shipper
+          image: progress-shipper:dev
+          imagePullPolicy: Never
+          env:
+            - name: WIDGET_ID
+              value: "{{workflow.parameters.widget-id}}"
+            - name: VALKEY_URL
+              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
 
     - name: static-qc
       container:
@@ -176,6 +188,7 @@ spec:
         command: ["/bin/sh", "-c"]
         args:
           - >-
+            exec > >(tee -a /workspace/progress.log) 2>&1 &&
             echo 'PROGRESS {"step":"static-qc","message":"Running static analysis…"}' &&
             node /qc/src/run.mjs /workspace/src/Widget.tsx
         resources:
@@ -188,6 +201,18 @@ spec:
         volumeMounts:
           - name: workspace
             mountPath: /workspace
+      sidecars:
+        - name: progress-shipper
+          image: progress-shipper:dev
+          imagePullPolicy: Never
+          env:
+            - name: WIDGET_ID
+              value: "{{workflow.parameters.widget-id}}"
+            - name: VALKEY_URL
+              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
 
     - name: build
       container:
@@ -204,6 +229,18 @@ spec:
         volumeMounts:
           - name: workspace
             mountPath: /workspace
+      sidecars:
+        - name: progress-shipper
+          image: progress-shipper:dev
+          imagePullPolicy: Never
+          env:
+            - name: WIDGET_ID
+              value: "{{workflow.parameters.widget-id}}"
+            - name: VALKEY_URL
+              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
 
     - name: functional-qc
       container:
@@ -231,7 +268,11 @@ spec:
       container:
         image: agent-dashboard-uploader:dev
         imagePullPolicy: Never
-        command: ["node", "/app/upload.mjs"]
+        command: ["/bin/sh", "-c"]
+        args:
+          - >-
+            exec > >(tee -a /workspace/progress.log) 2>&1 &&
+            node /app/upload.mjs
         env:
           - name: WIDGET_ID
             value: "{{inputs.parameters.widget-id}}"
@@ -252,3 +293,15 @@ spec:
         volumeMounts:
           - name: workspace
             mountPath: /workspace
+      sidecars:
+        - name: progress-shipper
+          image: progress-shipper:dev
+          imagePullPolicy: Never
+          env:
+            - name: WIDGET_ID
+              value: "{{workflow.parameters.widget-id}}"
+            - name: VALKEY_URL
+              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
