@@ -3,8 +3,9 @@ import type { ProgressStep } from "../store/progress-writer";
 const PROGRESS_PREFIX = "PROGRESS ";
 const VALID_STEPS: ReadonlySet<string> = new Set([
   "generating",
+  "static-qc",
   "building",
-  "verifying",
+  "functional-qc",
   "uploading",
 ]);
 
