@@ -57,10 +57,14 @@ export class QueueConsumer implements OnApplicationBootstrap, OnApplicationShutd
 
     await this.store.setStatus(widgetId, "running");
 
-    const jobName = `widget-agent-${widgetId}`;
+    const workflowName = `widget-${widgetId}`;
     try {
-      await this.dispatcher.dispatch(widgetId, record.prompt);
-      await this.watcher.watchJob(widgetId, jobName);
+      await this.dispatcher.dispatch(
+        widgetId,
+        record.prompt,
+        record.maxAttempts ?? 3,
+      );
+      await this.watcher.watchJob(widgetId, workflowName);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Widget ${widgetId} dispatch/watch error: ${message}`);
