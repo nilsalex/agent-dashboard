@@ -79,6 +79,12 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.0.0)(jiti@1.21.7)(lightningcss@1.32.0)(terser@5.48.0)
 
+  packages/fqc:
+    dependencies:
+      playwright:
+        specifier: 1.61.0
+        version: 1.61.0
+
   packages/orchestrator:
     dependencies:
       '@kubernetes/client-node':
@@ -173,6 +179,12 @@ importers:
       vitest:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.0.0)(jiti@1.21.7)(lightningcss@1.32.0)(terser@5.48.0)
+
+  packages/uploader:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.0.0
+        version: 3.835.0
 
   packages/widget-skeleton:
     dependencies:
