@@ -30,5 +30,14 @@ export default defineConfig({
       testMatch: "dashboard.spec.ts",
       use: { baseURL: "http://localhost:3001" },
     },
+    {
+      name: "pipeline",
+      testMatch: "pipeline.spec.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: "http://localhost:3001",
+      },
+      timeout: 900_000,
+    },
   ],
 });

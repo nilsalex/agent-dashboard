@@ -13,6 +13,7 @@
     "dev": "pnpm build:widget && concurrently \"pnpm dev:shell\" \"pnpm dev:backend\"",
     "test:qc": "pnpm --filter @agent-dashboard/qc test",
     "test:e2e": "playwright test",
+    "test:e2e:pipeline": "playwright test --project=pipeline",
     "test": "pnpm test:qc && pnpm test:e2e",
     "image:build": "bash scripts/image-build.sh",
     "cluster:up": "bash scripts/cluster-up.sh",
