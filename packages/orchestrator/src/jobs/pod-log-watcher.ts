@@ -29,6 +29,7 @@ export class PodLogWatcher
   private readonly logger = new Logger(PodLogWatcher.name);
   private informer: k8s.Informer<k8s.V1Pod> | undefined;
   private readonly activeStreams = new Map<string, ActiveStream>();
+  private readonly processedPods = new Set<string>();
   private readonly kc: k8s.KubeConfig;
   private shuttingDown = false;
   private reconnectDelayMs: number = RECONNECT_DELAY_MS;
@@ -94,6 +95,9 @@ export class PodLogWatcher
     const podName = pod.metadata?.name;
     if (!podName) return;
 
+    // Skip pods we've already read logs from (prevents duplicates on informer re-list)
+    if (this.processedPods.has(podName)) return;
+
     const phase = pod.status?.phase;
 
     // Start streaming for any pod phase (Running, Succeeded, Failed).
@@ -102,6 +106,7 @@ export class PodLogWatcher
     // If a different pod for the same widget appears (next pipeline step),
     // switch to it.
     if (phase && !this.activeStreams.has(widgetId)) {
+      this.processedPods.add(podName);
       this.activeStreams.set(widgetId, {
         abort: new AbortController(),
         podName,
@@ -116,6 +121,7 @@ export class PodLogWatcher
       // A new pod for the same widget appeared (next pipeline step) —
       // switch to the new pod's logs
       if (existing.podName !== podName) {
+        this.processedPods.add(podName);
         existing.abort.abort();
         existing.podName = podName;
         existing.lastLineTs = undefined;
