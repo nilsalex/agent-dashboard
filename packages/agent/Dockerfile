@@ -31,7 +31,8 @@ RUN cp -r /build/packages/widget-skeleton/. . && \
     rm -rf node_modules/.bin node_modules/.modules.yaml node_modules/.package-lock.json && \
     npm install --ignore-scripts 2>&1 | tail -5 && \
     mkdir -p node_modules/@agent-dashboard && \
-    cp -r /build/packages/runtime node_modules/@agent-dashboard/runtime
+    cp -r /build/packages/runtime node_modules/@agent-dashboard/runtime && \
+    rm -rf node_modules/@agent-dashboard/runtime/node_modules
 
 # ── Stage 2: runtime image ─────────────────────────────────────────────────────
 FROM node:24-slim AS runtime
