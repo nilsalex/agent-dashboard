@@ -110,6 +110,9 @@ EOF
 # ── Argo Workflows ────────────────────────────────────────────────────────────
 echo "==> Installing Argo Workflows via Helm"
 helm repo add argo https://argoproj.github.io/argo-helm --force-update
+# Argo's chart creates Role/RoleBinding in workflowNamespace, so the namespace
+# must exist before install. Apply namespace manifest first.
+kubectl apply -f "$REPO_ROOT/k8s/namespace.yaml"
 helm install argo-workflows argo/argo-workflows \
   --namespace argo \
   --create-namespace \
@@ -124,9 +127,6 @@ echo "==> Building and loading images"
 
 # ── k8s manifests ─────────────────────────────────────────────────────────────
 echo "==> Applying k8s manifests"
-# Namespaces first — other resources depend on them
-kubectl apply -f "$REPO_ROOT/k8s/namespace.yaml"
-
 # Secrets (namespaces must exist first)
 kubectl apply -f "$REPO_ROOT/k8s/garage-credentials-agent-dashboard.secret.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/garage-credentials-agent-jobs.secret.yaml"
