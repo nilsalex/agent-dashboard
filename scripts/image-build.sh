@@ -3,16 +3,26 @@ set -euo pipefail
 
 BACKEND_IMAGE="agent-dashboard:dev"
 AGENT_IMAGE="agent-dashboard-agent:dev"
+QC_IMAGE="agent-dashboard-qc:dev"
+BUILDER_IMAGE="agent-dashboard-builder:dev"
+FQC_IMAGE="agent-dashboard-fqc:dev"
+UPLOADER_IMAGE="agent-dashboard-uploader:dev"
 CLUSTER_NAME="agent-dashboard"
 
-echo "==> Building Docker image: $BACKEND_IMAGE"
-docker build -t "$BACKEND_IMAGE" .
+build_and_load () {
+  local image="$1"
+  local dockerfile="$2"
+  echo "==> Building Docker image: $image"
+  docker build -t "$image" -f "$dockerfile" .
+  echo "==> Loading $image into kind cluster"
+  kind load docker-image "$image" --name "$CLUSTER_NAME"
+}
 
-echo "==> Building Docker image: $AGENT_IMAGE"
-docker build -t "$AGENT_IMAGE" -f packages/agent/Dockerfile .
+build_and_load "$BACKEND_IMAGE" "Dockerfile"
+build_and_load "$AGENT_IMAGE" "packages/agent/Dockerfile"
+build_and_load "$QC_IMAGE" "packages/qc/Dockerfile"
+build_and_load "$BUILDER_IMAGE" "packages/widget-skeleton/Dockerfile"
+build_and_load "$FQC_IMAGE" "packages/fqc/Dockerfile"
+build_and_load "$UPLOADER_IMAGE" "packages/uploader/Dockerfile"
 
-echo "==> Loading images into kind cluster"
-kind load docker-image "$BACKEND_IMAGE" --name "$CLUSTER_NAME"
-kind load docker-image "$AGENT_IMAGE" --name "$CLUSTER_NAME"
-
-echo "==> Done. Both images available in cluster."
+echo "==> Done. All images available in cluster."
