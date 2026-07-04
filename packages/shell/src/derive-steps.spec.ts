@@ -2,7 +2,14 @@ import { describe, it, expect } from "vitest";
 import { deriveSteps } from "./derive-steps";
 import type { ProgressEvent, WidgetStatus } from "./api";
 
-const STEP_NAMES = ["Queued", "Generating widget…", "Building widget…", "Verifying…", "Uploading…"];
+const STEP_NAMES = [
+  "Queued",
+  "Generating widget…",
+  "Static analysis",
+  "Building widget…",
+  "Browser tests",
+  "Uploading…",
+];
 
 function event(step: ProgressEvent["step"], message: string, ts: string): ProgressEvent {
   return { step, message, ts };
@@ -39,7 +46,7 @@ describe("deriveSteps", () => {
     ];
     const steps = deriveSteps(events, "running");
     expect(steps[1].status).toBe("done");
-    expect(steps[2]).toEqual({
+    expect(steps[3]).toEqual({
       name: "Building widget…",
       status: "active",
       message: "Bundling…",
@@ -49,9 +56,10 @@ describe("deriveSteps", () => {
   it("shows all done when status is ready", () => {
     const events = [
       event("generating", "Writing…", "t1"),
-      event("building", "Bundling…", "t2"),
-      event("verifying", "Checking…", "t3"),
-      event("uploading", "Uploading…", "t4"),
+      event("static-qc", "Linting…", "t2"),
+      event("building", "Bundling…", "t3"),
+      event("functional-qc", "Testing…", "t4"),
+      event("uploading", "Uploading…", "t5"),
     ];
     const steps = deriveSteps(events, "ready");
     expect(steps.every((s) => s.status === "done")).toBe(true);
@@ -65,8 +73,9 @@ describe("deriveSteps", () => {
     const steps = deriveSteps(events, "failed", "Build error: vite failed");
     expect(steps[0].status).toBe("done");
     expect(steps[1].status).toBe("done");
-    expect(steps[2].status).toBe("failed");
-    expect(steps[2].message).toBe("Build error: vite failed");
+    expect(steps[2].status).toBe("done");
+    expect(steps[3].status).toBe("failed");
+    expect(steps[3].message).toBe("Build error: vite failed");
   });
 
   it("marks Queued as failed when status is failed with no events", () => {
@@ -84,9 +93,27 @@ describe("deriveSteps", () => {
     expect(steps[1].message).toBe("Second attempt…");
   });
 
-  it("has exactly 5 steps", () => {
+  it("has exactly 6 steps", () => {
     const steps = deriveSteps([], "pending");
-    expect(steps).toHaveLength(5);
+    expect(steps).toHaveLength(6);
     expect(steps.map((s) => s.name)).toEqual(STEP_NAMES);
+  });
+
+  it("shows retry as generating re-appearing after static-qc in the event list", () => {
+    // On retry, the generate step runs again, so events contain generating twice.
+    // deriveSteps uses the LATEST event's step as active — the second generating.
+    const events = [
+      event("generating", "Writing Widget.tsx… (attempt 1)", "t1"),
+      event("static-qc", "Running static analysis…", "t2"),
+      event("generating", "Writing Widget.tsx… (attempt 2)", "t3"),
+    ];
+    const steps = deriveSteps(events, "running");
+    expect(steps[1].status).toBe("active");
+    expect(steps[1].message).toBe("Writing Widget.tsx… (attempt 2)");
+    // static-qc (index 2) is before the active step (index 1) in STEP_ORDER,
+    // so the active step went backwards. deriveSteps marks anything before
+    // the active index as done. This is acceptable — the message communicates
+    // the retry to the user.
+    expect(steps[0].status).toBe("done");
   });
 });

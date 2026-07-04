@@ -11,8 +11,9 @@ export interface Step {
 const STEP_ORDER: { step: ProgressStep | "queued"; name: string }[] = [
   { step: "queued", name: "Queued" },
   { step: "generating", name: "Generating widget…" },
+  { step: "static-qc", name: "Static analysis" },
   { step: "building", name: "Building widget…" },
-  { step: "verifying", name: "Verifying…" },
+  { step: "functional-qc", name: "Browser tests" },
   { step: "uploading", name: "Uploading…" },
 ];
 
@@ -31,7 +32,7 @@ export function deriveSteps(
   for (const event of events) {
     const idx = STEP_INDEX[event.step];
     if (idx === undefined) continue;
-    if (idx > latestStepIndex) latestStepIndex = idx;
+    latestStepIndex = idx;
     latestMessages.set(idx, event.message);
   }
 
