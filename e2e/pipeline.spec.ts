@@ -289,4 +289,45 @@ test.describe("pipeline end-to-end", () => {
       `Expected at least 2 "generating" events (retry), got ${generatingEvents.length}: ${JSON.stringify(collectedEvents.map((e) => e.step))}`,
     ).toBeGreaterThanOrEqual(2);
   });
+
+  test("delete cleanup: deleting a running widget terminates the workflow", async () => {
+    test.setTimeout(120_000); // 2 min
+
+    const widget = await createWidget(
+      "Show the current weather in Tokyo as a card with temperature and wind speed.",
+    );
+
+    // Wait for the widget to start running (first generating event)
+    await waitForProgress(widget.id, "generating", 60_000);
+
+    // Verify the workflow exists
+    expect(workflowExists(widget.id), "Workflow should exist while widget is running").toBe(true);
+
+    // Delete the widget mid-run
+    await deleteWidget(widget.id);
+
+    // Widget should be gone from the list
+    const res = await fetch(`${API_BASE}/widgets`);
+    if (res.ok) {
+      const widgets = await res.json() as WidgetRecord[];
+      const stillThere = widgets.find((w) => w.id === widget.id);
+      expect(stillThere, "Widget should be deleted from the list").toBeUndefined();
+    }
+
+    // Workflow should be deleted (give it a few seconds for the orchestrator to clean up)
+    const workflowGone = await new Promise<boolean>((resolve) => {
+      const deadline = Date.now() + 30_000;
+      const check = () => {
+        if (!workflowExists(widget.id)) {
+          resolve(true);
+        } else if (Date.now() > deadline) {
+          resolve(false);
+        } else {
+          setTimeout(check, 1000);
+        }
+      };
+      check();
+    });
+    expect(workflowGone, "Argo Workflow should be deleted after widget deletion").toBe(true);
+  });
 });
