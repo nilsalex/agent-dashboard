@@ -136,6 +136,7 @@ kubectl apply -f "$REPO_ROOT/k8s/service.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/network-policy.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/orchestrator-rbac.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/orchestrator-deployment.yaml"
+kubectl apply -f "$REPO_ROOT/k8s/argo-workflow-template.yaml"
 
 echo "==> Waiting for backend and orchestrator to be ready"
 kubectl wait --namespace agent-dashboard \

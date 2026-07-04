@@ -21,6 +21,7 @@ kubectl apply -f "$REPO_ROOT/k8s/service.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/network-policy.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/orchestrator-rbac.yaml"
 kubectl apply -f "$REPO_ROOT/k8s/orchestrator-deployment.yaml"
+kubectl apply -f "$REPO_ROOT/k8s/argo-workflow-template.yaml"
 
 echo "==> Restarting deployments to pick up new images"
 kubectl rollout restart deployment/backend -n agent-dashboard
