@@ -7,6 +7,7 @@ import {
 import * as k8s from "@kubernetes/client-node";
 import { makeInformer, CHANGE, ERROR } from "@kubernetes/client-node";
 import { PassThrough } from "node:stream";
+import { execFileSync } from "node:child_process";
 import { ProgressWriter } from "../store/progress-writer";
 import { parseLogLine } from "./parse-log-line";
 
@@ -154,8 +155,9 @@ export class PodLogWatcher
 
     // Check if the pod is still running or already completed
     let isCompleted = false;
+    let coreApi: k8s.CoreV1Api | undefined;
     try {
-      const coreApi = this.kc.makeApiClient(k8s.CoreV1Api);
+      coreApi = this.kc.makeApiClient(k8s.CoreV1Api);
       const pod = await coreApi.readNamespacedPod({ name: podName, namespace: NAMESPACE });
       isCompleted = pod.status?.phase === "Succeeded" || pod.status?.phase === "Failed";
     } catch {
@@ -173,27 +175,27 @@ export class PodLogWatcher
         follow: !isCompleted,
       });
     } catch (err) {
-      // Pod might be in PodInitializing (400) or have no logs yet (204).
-      // For completed pods, retry once after a short delay — the container
-      // might still be writing its final logs.
-      if (isCompleted && !this.shuttingDown) {
-        await new Promise((r) => setTimeout(r, 2000));
+      // The Log class throws ApiException for non-200 statuses (400, 204).
+      // For completed pods, fall back to kubectl logs which is more robust.
+      if (isCompleted) {
         try {
-          abortController = await logger.log(NAMESPACE, podName, "main", logStream, {
-            follow: false,
-          });
-        } catch (err2) {
-          const msg = err2 instanceof Error ? err2.message : String(err2);
-          this.logger.warn(`Pod ${podName} logs unavailable after retry: ${msg}`);
+          const output = execFileSync("kubectl", [
+            "logs", "-n", NAMESPACE, podName, "-c", "main",
+          ], { encoding: "utf-8", timeout: 30_000 });
+          for (const line of output.split("\n")) {
+            if (line.trim()) await this.processLine(widgetId, line);
+          }
+          this.logger.log(`Read logs via kubectl for completed pod ${podName}`);
           this.activeStreams.delete(widgetId);
           return;
+        } catch (kubectlErr) {
+          this.logger.warn(`kubectl fallback failed for ${podName}: ${kubectlErr instanceof Error ? kubectlErr.message : String(kubectlErr)}`);
         }
-      } else {
-        const msg = err instanceof Error ? err.message : String(err);
-        this.logger.warn(`Pod ${podName} logs unavailable: ${msg}`);
-        this.activeStreams.delete(widgetId);
-        return;
       }
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Pod ${podName} logs unavailable: ${msg}`);
+      this.activeStreams.delete(widgetId);
+      return;
     }
     // Track the underlying abort controller so stream.abort can stop it
     stream.abort = abortController;
