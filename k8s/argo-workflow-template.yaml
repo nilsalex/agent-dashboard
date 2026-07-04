@@ -172,6 +172,7 @@ spec:
         - name: progress-shipper
           image: progress-shipper:dev
           imagePullPolicy: Never
+          command: ["/progress-shipper"]
           env:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
@@ -205,6 +206,7 @@ spec:
         - name: progress-shipper
           image: progress-shipper:dev
           imagePullPolicy: Never
+          command: ["/progress-shipper"]
           env:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
@@ -233,6 +235,7 @@ spec:
         - name: progress-shipper
           image: progress-shipper:dev
           imagePullPolicy: Never
+          command: ["/progress-shipper"]
           env:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
@@ -297,6 +300,7 @@ spec:
         - name: progress-shipper
           image: progress-shipper:dev
           imagePullPolicy: Never
+          command: ["/progress-shipper"]
           env:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
