@@ -231,6 +231,7 @@ spec:
       container:
         image: agent-dashboard-uploader:dev
         imagePullPolicy: Never
+        command: ["node", "/app/upload.mjs"]
         env:
           - name: WIDGET_ID
             value: "{{inputs.parameters.widget-id}}"
