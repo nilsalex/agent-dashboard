@@ -1,0 +1,54 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: widget-pipeline
+  namespace: agent-jobs
+spec:
+  serviceAccountName: ""  # set per-workflow by dispatcher (uses agent-jobs default)
+  entrypoint: main
+  arguments:
+    parameters:
+      - name: widget-id
+      - name: prompt
+      - name: attempt
+        value: "1"
+      - name: max-attempts
+        value: "3"
+      - name: error-context
+        value: ""
+      - name: previous-widget
+        value: ""
+  templates:
+    - name: main
+      steps:
+        - - name: generate
+            template: generate
+
+    - name: generate
+      container:
+        image: agent-dashboard-agent:dev
+        imagePullPolicy: Never
+        command: ["/entrypoint.sh"]
+        env:
+          - name: WIDGET_ID
+            value: "{{workflow.parameters.widget-id}}"
+          - name: PROMPT
+            value: "{{workflow.parameters.prompt}}"
+          - name: ATTEMPT
+            value: "{{workflow.parameters.attempt}}"
+          - name: ERROR_CONTEXT
+            value: "{{workflow.parameters.error-context}}"
+          - name: PREVIOUS_WIDGET
+            value: "{{workflow.parameters.previous-widget}}"
+        envFrom:
+          - secretRef:
+              name: agent-llm-credentials
+          - secretRef:
+              name: garage-credentials
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
