@@ -1,6 +1,11 @@
 import type { Redis } from "ioredis";
 
-export type ProgressStep = "generating" | "building" | "verifying" | "uploading";
+export type ProgressStep =
+  | "generating"
+  | "static-qc"
+  | "building"
+  | "functional-qc"
+  | "uploading";
 
 export interface ProgressEvent {
   step: ProgressStep;
