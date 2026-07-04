@@ -1,0 +1,12 @@
+{
+  "name": "@agent-dashboard/fqc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run-tests.mjs /workspace/dist/widget.js /workspace/dist/manifest.json"
+  },
+  "dependencies": {
+    "playwright": "1.61.0"
+  }
+}

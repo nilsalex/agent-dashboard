@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>fqc harness</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="/widget.js"></script>
+    <script type="module">
+      const { createMockSdk } = await import("/mock-sdk.js");
+      window.AiWidgetBundle.register(createMockSdk());
+      const el = document.createElement("ai-widget");
+      document.getElementById("root").appendChild(el);
+    </script>
+  </body>
+</html>
