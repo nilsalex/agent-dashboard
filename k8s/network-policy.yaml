@@ -25,6 +25,14 @@ spec:
       ports:
         - port: 3900
           protocol: TCP
+    # Valkey (in-cluster, agent-dashboard namespace)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agent-dashboard
+      ports:
+        - port: 6379
+          protocol: TCP
     # External HTTPS — for LLM proxy
     - ports:
         - port: 443

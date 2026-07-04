@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+exec > >(tee -a /workspace/progress.log) 2>&1
 
 cd /workspace
 
