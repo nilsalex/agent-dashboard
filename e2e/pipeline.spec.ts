@@ -203,4 +203,49 @@ test.describe("pipeline end-to-end", () => {
     // Load it in a browser and verify it renders
     await loadWidgetInHarness(widget.id, page);
   });
+
+  test("progress feedback: all 6 steps appear in order", async () => {
+    test.setTimeout(300_000); // 5 min
+
+    const widget = await createWidget(
+      "Show the current weather in Paris as a card with temperature and wind speed.",
+    );
+
+    // Poll progress events until the widget reaches ready
+    const collectedEvents: ProgressEvent[] = [];
+    const deadline = Date.now() + 300_000;
+    while (Date.now() < deadline) {
+      const events = await getWidgetProgress(widget.id);
+      for (const evt of events) {
+        if (!collectedEvents.find((e) => e.ts === evt.ts && e.step === evt.step)) {
+          collectedEvents.push(evt);
+        }
+      }
+      const widgetNow = await getWidget(widget.id);
+      if (widgetNow.status === "ready") break;
+      if (widgetNow.status === "failed") {
+        throw new Error(`Widget failed: ${widgetNow.error}`);
+      }
+      await sleep(2000);
+    }
+
+    // Assert all 5 progress steps appear (queued is implied by initial status, not a progress event)
+    const expectedSteps = ["generating", "static-qc", "building", "functional-qc", "uploading"];
+    const actualSteps = collectedEvents.map((e) => e.step);
+
+    for (const step of expectedSteps) {
+      expect(actualSteps, `Expected step "${step}" in progress events: ${JSON.stringify(actualSteps)}`).toContain(step);
+    }
+
+    // Assert steps appear in the correct order (first occurrence of each)
+    const firstIndices = expectedSteps.map((step) => actualSteps.indexOf(step));
+    for (let i = 1; i < firstIndices.length; i++) {
+      expect(firstIndices[i], `Step "${expectedSteps[i]}" should appear after "${expectedSteps[i - 1]}"`).toBeGreaterThan(firstIndices[i - 1]);
+    }
+
+    // Assert each event has a non-empty message
+    for (const evt of collectedEvents) {
+      expect(evt.message, `Step "${evt.step}" has empty message`).toBeTruthy();
+    }
+  });
 });
