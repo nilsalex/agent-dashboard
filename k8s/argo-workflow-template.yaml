@@ -177,7 +177,7 @@ spec:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
             - name: VALKEY_URL
-              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+              value: "valkey.agent-dashboard.svc.cluster.local:6379"
           volumeMounts:
             - name: workspace
               mountPath: /workspace
@@ -211,7 +211,7 @@ spec:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
             - name: VALKEY_URL
-              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+              value: "valkey.agent-dashboard.svc.cluster.local:6379"
           volumeMounts:
             - name: workspace
               mountPath: /workspace
@@ -240,7 +240,7 @@ spec:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
             - name: VALKEY_URL
-              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+              value: "valkey.agent-dashboard.svc.cluster.local:6379"
           volumeMounts:
             - name: workspace
               mountPath: /workspace
@@ -305,7 +305,7 @@ spec:
             - name: WIDGET_ID
               value: "{{workflow.parameters.widget-id}}"
             - name: VALKEY_URL
-              value: "redis://valkey.agent-dashboard.svc.cluster.local:6379"
+              value: "valkey.agent-dashboard.svc.cluster.local:6379"
           volumeMounts:
             - name: workspace
               mountPath: /workspace
