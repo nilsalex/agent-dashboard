@@ -23,6 +23,3 @@ k8s
 *.pid
 cloud-provider-kind.log
 .cloud-provider-kind.pid
-
-# Shell package (not needed by any Dockerfile)
-packages/shell
