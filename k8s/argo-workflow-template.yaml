@@ -133,7 +133,7 @@ spec:
       container:
         image: agent-dashboard-agent:dev
         imagePullPolicy: Never
-        command: ["/bin/sh", "-c"]
+        command: ["/bin/bash", "-c"]
         args:
           - >-
             /entrypoint.sh &&
@@ -186,7 +186,7 @@ spec:
       container:
         image: agent-dashboard-qc:dev
         imagePullPolicy: Never
-        command: ["/bin/sh", "-c"]
+        command: ["/bin/bash", "-c"]
         args:
           - >-
             exec > >(tee -a /workspace/progress.log) 2>&1 &&
@@ -249,7 +249,7 @@ spec:
       container:
         image: agent-dashboard-fqc:dev
         imagePullPolicy: Never
-        command: ["/bin/sh", "-c"]
+        command: ["/bin/bash", "-c"]
         args:
           - >-
             node /fqc/run-tests.mjs /workspace/dist/widget.js /workspace/dist/manifest.json /fqc/harness.html /fqc/mock-sdk.js
@@ -271,7 +271,7 @@ spec:
       container:
         image: agent-dashboard-uploader:dev
         imagePullPolicy: Never
-        command: ["/bin/sh", "-c"]
+        command: ["/bin/bash", "-c"]
         args:
           - >-
             exec > >(tee -a /workspace/progress.log) 2>&1 &&
