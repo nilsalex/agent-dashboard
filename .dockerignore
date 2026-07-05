@@ -1,12 +1,28 @@
+# Exclude files/directories that change frequently but aren't needed by Docker builds.
+# This keeps the Docker context small and maximizes layer cache hits.
+
+# VCS
 .git
-node_modules
-packages/*/node_modules
-packages/*/dist
-packages/shell/dist
-packages/widget-skeleton/dist
-packages/backend/dist
+
+# Dependencies (installed inside the image, never copied from host)
+**/node_modules
+**/.pnpm
+
+# Build artifacts (produced inside the image)
+**/dist
+
+# Test results and tooling
 test-results
 .playwright
+docs
+scripts
+k8s
+*.md
+*.log
 .envrc
+*.pid
 cloud-provider-kind.log
 .cloud-provider-kind.pid
+
+# Shell package (not needed by any Dockerfile)
+packages/shell
