@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/nxadm/tail"
@@ -103,22 +105,36 @@ func main() {
 
 	log.Printf("progress-shipper started for widget %s", widgetID)
 
-	for line := range t.Lines {
-		parsed := parseLine(line.Text)
+	// Catch SIGTERM from the emissary executor and exit cleanly (exit 0)
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 
-		// Push raw line
-		if err := rdb.RPush(ctx, rawKey, parsed.rawLine).Err(); err != nil {
-			log.Printf("Failed to push raw line: %v", err)
-		}
-
-		// Push progress event
-		if parsed.isProgress && validSteps[parsed.event.Step] {
-			jsonBytes, _ := json.Marshal(parsed.event)
-			if err := rdb.RPush(ctx, progressKey, string(jsonBytes)).Err(); err != nil {
-				log.Printf("Failed to push progress event: %v", err)
+	for {
+		select {
+		case line, ok := <-t.Lines:
+			if !ok {
+				log.Printf("progress-shipper stopped for widget %s", widgetID)
+				return
 			}
+			parsed := parseLine(line.Text)
+
+			// Push raw line
+			if err := rdb.RPush(ctx, rawKey, parsed.rawLine).Err(); err != nil {
+				log.Printf("Failed to push raw line: %v", err)
+			}
+
+			// Push progress event
+			if parsed.isProgress && validSteps[parsed.event.Step] {
+				jsonBytes, _ := json.Marshal(parsed.event)
+				if err := rdb.RPush(ctx, progressKey, string(jsonBytes)).Err(); err != nil {
+					log.Printf("Failed to push progress event: %v", err)
+				}
+			}
+
+		case sig := <-sigCh:
+			log.Printf("progress-shipper received %s, exiting cleanly for widget %s", sig, widgetID)
+			t.Stop()
+			return
 		}
 	}
-
-	log.Printf("progress-shipper stopped for widget %s", widgetID)
 }
