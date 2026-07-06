@@ -6,9 +6,17 @@ import {
   type WidgetRecord,
   type WidgetStatus,
   type ProgressEvent,
+  type Review,
 } from "../api";
 import { deriveSteps, type Step } from "../derive-steps";
 import { createOpenMeteoSdk } from "../open-meteo-sdk";
+
+function latestReview(events: ProgressEvent[]): Review | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    if (events[i].review) return events[i].review;
+  }
+  return undefined;
+}
 
 declare global {
   interface Window {
@@ -81,10 +89,12 @@ export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps)
 
   if (status === "failed") {
     const steps = deriveSteps(progress, status, error);
+    const review = latestReview(progress);
     return (
       <div className="widget-card widget-card--error">
         <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
         <StepList steps={steps} />
+        {review && <ReviewSection review={review} />}
       </div>
     );
   }
@@ -100,10 +110,12 @@ export function WidgetCard({ widget: initialWidget, onDelete }: WidgetCardProps)
   }
 
   // status === "ready"
+  const review = latestReview(progress);
   return (
     <div className="widget-card">
       <button className="widget-card-delete" onClick={onDelete} aria-label="Delete widget">×</button>
       {React.createElement(tagName)}
+      {review && <ReviewSection review={review} />}
     </div>
   );
 }
@@ -125,6 +137,31 @@ function StepList({ steps }: { steps: Step[] }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function ReviewSection({ review }: { review: Review }) {
+  const passed = review.verdict === "pass";
+  return (
+    <div className="review-section">
+      <div className={`review-badge ${passed ? "review-badge--pass" : "review-badge--changes"}`}>
+        {passed ? "✓ Passed" : "⚠ Changes required"}
+      </div>
+      <div className="review-summary">{review.summary}</div>
+      {review.issues.length > 0 && (
+        <ul className="review-issues">
+          {review.issues.map((issue, i) => (
+            <li key={i} className={`review-issue review-issue--${issue.severity}`}>
+              <span className="review-issue-dot" />
+              <span className="review-issue-text">{issue.description}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {review.suggestions && !passed && (
+        <div className="review-suggestions">{review.suggestions}</div>
+      )}
     </div>
   );
 }
