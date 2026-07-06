@@ -16,10 +16,23 @@ export type ProgressStep =
   | "functional-qc"
   | "uploading";
 
+export interface ReviewIssue {
+  severity: "major" | "minor";
+  description: string;
+}
+
+export interface Review {
+  verdict: "pass" | "changes_required";
+  summary: string;
+  issues: ReviewIssue[];
+  suggestions: string;
+}
+
 export interface ProgressEvent {
   step: ProgressStep;
   message: string;
   ts: string;
+  review?: Review;
 }
 
 const API_BASE = "/api";
