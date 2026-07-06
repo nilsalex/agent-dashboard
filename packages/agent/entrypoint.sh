@@ -10,7 +10,7 @@ cat > /home/agent/.pi/agent/models.json << EOF
     "tng": {
       "baseUrl": "${PI_PROVIDER_BASE_URL}",
       "apiKey": "${PI_PROVIDER_API_KEY}",
-      "api": "openai",
+      "api": "openai-completions",
       "models": [
         {
           "id": "google/gemma-4-31B-it",
