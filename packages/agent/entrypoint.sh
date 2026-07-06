@@ -7,17 +7,17 @@ mkdir -p /home/agent/.pi/agent
 cat > /home/agent/.pi/agent/models.json << EOF
 {
   "providers": {
-    "custom-anthropic": {
+    "tng": {
       "baseUrl": "${PI_PROVIDER_BASE_URL}",
       "apiKey": "${PI_PROVIDER_API_KEY}",
-      "api": "anthropic-messages",
+      "api": "openai",
       "models": [
         {
-          "id": "claude-sonnet-4-6",
-          "name": "Claude Sonnet 4.6",
-          "input": ["text", "image"],
-          "contextWindow": 200000,
-          "maxTokens": 64000
+          "id": "google/gemma-4-31B-it",
+          "name": "Gemma 4",
+          "input": ["text"],
+          "contextWindow": 122000,
+          "maxTokens": 32000
         }
       ]
     }
@@ -145,8 +145,8 @@ fi
 echo "PROGRESS {\"step\":\"generating\",\"message\":\"Writing Widget.tsx… (attempt ${ATTEMPT:-1})\"}"
 echo "==> Running pi agent (attempt ${ATTEMPT:-1})"
 pi --mode json \
-  --provider custom-anthropic \
-  --model claude-sonnet-4-6 \
+  --provider tng \
+  --model google/gemma-4-31B-it \
   --approve \
   "$FULL_PROMPT" 2>&1 | tee /tmp/pi-output.jsonl
 PI_EXIT=${PIPESTATUS[0]}
