@@ -68,8 +68,23 @@ pi --mode json \
   --provider tng \
   --model google/gemma-4-31B-it \
   --approve \
-  "$REVIEW_PROMPT" 2>&1 | tee /tmp/pi-review-output.jsonl || true
-# pi exit code ignored — we read review.json regardless
+  "$REVIEW_PROMPT" > /tmp/pi-review-output.jsonl 2>&1 &
+PI_PID=$!
+cleanup_pi() {
+  kill "$PI_PID" 2>/dev/null || true
+  wait "$PI_PID" 2>/dev/null || true
+}
+
+# Wait for pi to write review.json, with a generous timeout (pi may inspect the widget extensively)
+REVIEW_DEADLINE=$(( $(date +%s) + 600 ))
+while [ ! -f /workspace/review.json ] && [ "$(date +%s)" -lt "$REVIEW_DEADLINE" ]; do
+  if ! kill -0 "$PI_PID" 2>/dev/null; then
+    echo "==> pi exited before writing review.json"
+    break
+  fi
+  sleep 2
+done
+cleanup_pi
 
 # ── 6. Read review.json, emit PROGRESS, exit ────────────────────────────────
 if [ ! -f /workspace/review.json ]; then
