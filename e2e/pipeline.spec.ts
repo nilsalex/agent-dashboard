@@ -228,9 +228,8 @@ test.describe("pipeline end-to-end", () => {
       await sleep(2000);
     }
 
-    // Assert all 4 progress steps appear (queued is implied by initial status, not a progress event)
-    // functional-qc is temporarily disabled in the WorkflowTemplate
-    const expectedSteps = ["generating", "static-qc", "building", "uploading"];
+    // Assert all 5 progress steps appear (queued is implied by initial status, not a progress event)
+    const expectedSteps = ["generating", "static-qc", "building", "functional-qc", "uploading"];
     const actualSteps = collectedEvents.map((e) => e.step);
 
     for (const step of expectedSteps) {
@@ -247,6 +246,11 @@ test.describe("pipeline end-to-end", () => {
     for (const evt of collectedEvents) {
       expect(evt.message, `Step "${evt.step}" has empty message`).toBeTruthy();
     }
+
+    // Assert the functional-qc step produced a review
+    const reviewEvent = collectedEvents.find((e) => e.step === "functional-qc" && (e as any).review);
+    expect(reviewEvent, "functional-qc should produce a review event").toBeTruthy();
+    expect((reviewEvent as any).review.verdict, "review verdict should be 'pass' on happy path").toBe("pass");
   });
 
   test("retry loop: QC failure triggers retry then fails after max-attempts", async () => {
