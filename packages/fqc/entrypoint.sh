@@ -2,6 +2,15 @@
 set -euo pipefail
 exec > >(tee -a /workspace/progress.log) 2>&1
 
+RENDER_PID=""
+
+# Kill the render server (and its chromium children) on exit
+cleanup() {
+  [ -n "$RENDER_PID" ] && kill "$RENDER_PID" 2>/dev/null || true
+  wait 2>/dev/null || true
+}
+trap cleanup EXIT
+
 # ── 1. Write pi models.json from env ────────────────────────────────────────
 echo "==> Writing pi provider config"
 mkdir -p /home/agent/.pi/agent
@@ -33,11 +42,6 @@ printf '%s' "${PROMPT}" > /workspace/prompt.txt
 echo "==> Starting render server"
 node /fqc/render.mjs serve &
 RENDER_PID=$!
-cleanup() {
-  kill "$RENDER_PID" 2>/dev/null || true
-  wait "$RENDER_PID" 2>/dev/null || true
-}
-trap cleanup EXIT
 
 # Wait for the control API to be ready
 for i in $(seq 1 30); do
@@ -68,23 +72,8 @@ pi --mode json \
   --provider tng \
   --model google/gemma-4-31B-it \
   --approve \
-  "$REVIEW_PROMPT" > /tmp/pi-review-output.jsonl 2>&1 &
-PI_PID=$!
-cleanup_pi() {
-  kill "$PI_PID" 2>/dev/null || true
-  wait "$PI_PID" 2>/dev/null || true
-}
-
-# Wait for pi to write review.json, with a generous timeout (pi may inspect the widget extensively)
-REVIEW_DEADLINE=$(( $(date +%s) + 600 ))
-while [ ! -f /workspace/review.json ] && [ "$(date +%s)" -lt "$REVIEW_DEADLINE" ]; do
-  if ! kill -0 "$PI_PID" 2>/dev/null; then
-    echo "==> pi exited before writing review.json"
-    break
-  fi
-  sleep 2
-done
-cleanup_pi
+  "$REVIEW_PROMPT" 2>&1 | tee /tmp/pi-review-output.jsonl || true
+# pi exit code ignored — we read review.json regardless
 
 # ── 6. Read review.json, emit PROGRESS, exit ────────────────────────────────
 if [ ! -f /workspace/review.json ]; then
