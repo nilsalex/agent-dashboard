@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import * as React from "react";
 import type { HostSDK, WeatherData } from "@agent-dashboard/runtime";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,9 @@ type LoadState =
   | { status: "error" };
 
 export default function Widget({ host }: { host: HostSDK }) {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
+  const [state, setState] = React.useState<LoadState>({ status: "loading" });
 
-  useEffect(() => {
+  React.useEffect(() => {
     let active = true;
     host.weather
       .getCurrent(LOCATION)

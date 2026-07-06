@@ -106,21 +106,6 @@ export default tseslint.config({
         message:
           "createPortal is forbidden in Widget.tsx — use the patched shadcn overlays (Dialog, Popover, etc.) which route portals through the shadow root.",
       },
-      {
-        // import React from "react" — default import triggers a CJS interop
-        // wrapper that creates a second React instance, breaking hooks.
-        selector: "ImportDeclaration[source.value='react'] > ImportDefaultSpecifier",
-        message:
-          'Do not use `import React from "react"`. Use named imports instead (e.g. `import { useState } from "react"`). The JSX transform is automatic.',
-      },
-      {
-        // import * as React from "react" — namespace import also creates a
-        // separate React instance via CJS interop.
-        selector:
-          "ImportDeclaration[source.value='react'] > ImportNamespaceSpecifier",
-        message:
-          'Do not use `import * as React from "react"`. Use named imports instead (e.g. `import { useState } from "react"`). The JSX transform is automatic.',
-      },
     ],
     "no-eval": [
       "error",

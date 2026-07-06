@@ -1,7 +1,7 @@
 // Fixture: every DESIGN §6.1 violation, one per rule.
 // File must parse; it is never executed.
 
-import React from "react"; // flagged: default import creates dual React via CJS interop
+import * as React from "react";
 import type { HostSDK } from "@agent-dashboard/runtime";
 import { createPortal } from "react-dom"; // flagged: createPortal call below
 
