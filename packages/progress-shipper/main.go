@@ -29,9 +29,24 @@ type parsedLine struct {
 
 // progressEvent is the JSON structure of a PROGRESS line's payload.
 type progressEvent struct {
-	Step    string `json:"step"`
-	Message string `json:"message"`
-	Ts      string `json:"ts"`
+	Step    string         `json:"step"`
+	Message string         `json:"message"`
+	Ts      string         `json:"ts"`
+	Review  *reviewPayload `json:"review,omitempty"`
+}
+
+// reviewPayload is the optional review embedded in a functional-qc PROGRESS event.
+type reviewPayload struct {
+	Verdict     string        `json:"verdict"`
+	Summary     string        `json:"summary"`
+	Issues      []reviewIssue `json:"issues"`
+	Suggestions string        `json:"suggestions"`
+}
+
+// reviewIssue is a single issue in a review.
+type reviewIssue struct {
+	Severity    string `json:"severity"`
+	Description string `json:"description"`
 }
 
 // parseLine parses a single log line from the progress file.
