@@ -43,6 +43,10 @@ You are a widget-writing agent. Your ONLY task is to write a single file: src/Wi
 - Use shadcn/ui components from @/components/ui/* for UI elements
 - Use Tailwind classes for styling — no inline styles, no CSS modules
 - Never use createPortal or document.body — overlays work automatically via shadcn
+- Do NOT import React. Use named imports instead:
+    import { useState, useEffect, useMemo, useCallback } from "react"
+  The JSX transform is automatic — you never need to reference React directly.
+  Do not write `import React from "react"` or `import * as React from "react"`.
 
 ## Host SDK — your only data interface
 
