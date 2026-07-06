@@ -13,7 +13,7 @@ const STEP_ORDER: { step: ProgressStep | "queued"; name: string }[] = [
   { step: "generating", name: "Generating widget…" },
   { step: "static-qc", name: "Static analysis" },
   { step: "building", name: "Building widget…" },
-  { step: "functional-qc", name: "Browser tests" },
+  { step: "functional-qc", name: "Review" },
   { step: "uploading", name: "Uploading…" },
 ];
 
