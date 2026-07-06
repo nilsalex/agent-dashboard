@@ -4,8 +4,9 @@ exec > >(tee -a /workspace/progress.log) 2>&1
 
 cd /workspace
 
-echo "==> Symlinking pre-built node_modules"
-ln -sfn /node_modules /workspace/node_modules
+echo "==> Linking pre-built node_modules"
+rm -rf /workspace/node_modules
+ln -s /node_modules /workspace/node_modules
 
 echo 'PROGRESS {"step":"building","message":"Bundling widget…"}'
 echo "==> Running vite build"
