@@ -7,6 +7,8 @@ RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 RUN apt-get update && apt-get install -y --no-install-recommends curl jq && \
     rm -rf /var/lib/apt/lists/*
 
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
 WORKDIR /fqc
 
 COPY packages/fqc/package.json ./
@@ -17,7 +19,7 @@ COPY packages/fqc/review-prompt.md ./
 COPY packages/fqc/entrypoint.sh ./
 COPY e2e/mock-sdk.ts ./mock-sdk.ts
 
-# Install Playwright + Chromium
+# Install Playwright + Chromium to a system-wide path so the non-root agent user can find them
 RUN npm install --ignore-scripts && \
     npx playwright install --with-deps chromium
 
