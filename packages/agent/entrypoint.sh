@@ -125,7 +125,34 @@ AGENTSEOF
 
 # Build the prompt for pi
 if [ "${ATTEMPT:-1}" -gt 1 ] && [ -n "${ERROR_CONTEXT:-}" ]; then
-  FULL_PROMPT="$PROMPT
+  if printf '%s' "$ERROR_CONTEXT" | jq -e '.verdict' >/dev/null 2>&1; then
+    # Error context is a review JSON — format as reviewer feedback
+    REVIEW_SUMMARY=$(printf '%s' "$ERROR_CONTEXT" | jq -r '.summary // ""')
+    REVIEW_ISSUES=$(printf '%s' "$ERROR_CONTEXT" | jq -r '.issues[]? | "  - [\(.severity)] \(.description)"')
+    REVIEW_SUGGESTIONS=$(printf '%s' "$ERROR_CONTEXT" | jq -r '.suggestions // ""')
+    FULL_PROMPT="$PROMPT
+
+--- PREVIOUS ATTEMPT NEEDS CHANGES ---
+
+A reviewer found these issues with the previous version:
+
+The previous Widget.tsx you wrote:
+\`\`\`tsx
+$PREVIOUS_WIDGET
+\`\`\`
+
+Reviewer summary: $REVIEW_SUMMARY
+
+Issues:
+$REVIEW_ISSUES
+
+Suggestions:
+$REVIEW_SUGGESTIONS
+
+Please address the reviewer's feedback and write an updated src/Widget.tsx."
+  else
+    # Error context is QC error output — format as before
+    FULL_PROMPT="$PROMPT
 
 --- PREVIOUS ATTEMPT FAILED ---
 
@@ -138,6 +165,7 @@ Errors from quality control:
 $ERROR_CONTEXT
 
 Please fix the issues and write an updated src/Widget.tsx."
+  fi
 else
   FULL_PROMPT="$PROMPT"
 fi
