@@ -28,11 +28,8 @@ const client = new S3Client({
 
 const distDir = resolve("/workspace/dist");
 
-async function upload(localFile, key) {
+async function upload(localFile, key, contentType) {
   const body = await readFile(resolve(distDir, localFile));
-  const contentType = localFile.endsWith(".js")
-    ? "application/javascript"
-    : "application/json";
   await client.send(new PutObjectCommand({
     Bucket: GARAGE_BUCKET,
     Key: key,
@@ -42,6 +39,21 @@ async function upload(localFile, key) {
   console.log(`Uploaded ${key}`);
 }
 
-await upload("widget.js",      `widgets/${WIDGET_ID}/widget.js`);
-await upload("manifest.json",  `widgets/${WIDGET_ID}/manifest.json`);
+await upload("widget.js", `widgets/${WIDGET_ID}/widget.js`, "application/javascript");
+await upload("manifest.json", `widgets/${WIDGET_ID}/manifest.json`, "application/json");
+
+// Upload the source for debugging
+try {
+  const src = await readFile("/workspace/src/Widget.tsx");
+  await client.send(new PutObjectCommand({
+    Bucket: GARAGE_BUCKET,
+    Key: `widgets/${WIDGET_ID}/Widget.tsx`,
+    Body: src,
+    ContentType: "text/plain",
+  }));
+  console.log(`Uploaded widgets/${WIDGET_ID}/Widget.tsx`);
+} catch {
+  console.warn("Widget.tsx not found in /workspace/src, skipping source upload");
+}
+
 console.log("Upload complete.");

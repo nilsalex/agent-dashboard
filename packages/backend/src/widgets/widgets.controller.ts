@@ -53,6 +53,15 @@ export class WidgetsController {
     res.send(artifact.js);
   }
 
+  @Get(":id.tsx")
+  async getSource(@Param("id") id: string, @Res() res: Response): Promise<void> {
+    const record = await this.store.get(id);
+    if (!record || !record.artifactKey || !this.artifactLoader) throw new NotFoundException();
+    const source = await this.artifactLoader.loadSource(record.artifactKey);
+    res.setHeader("Content-Type", "text/plain");
+    res.send(source);
+  }
+
   @Get(":id.manifest")
   async getManifest(@Param("id") id: string): Promise<object> {
     const artifact = await this.store.getArtifact(id);

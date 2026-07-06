@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 
 export interface ArtifactLoader {
   load(artifactKey: string): Promise<{ js: string; manifest: object }>;
+  loadSource(artifactKey: string): Promise<string>;
   deleteArtifact(artifactKey: string): Promise<void>;
 }
 
@@ -66,16 +67,32 @@ export class GarageArtifactLoader implements ArtifactLoader {
     return { js, manifest };
   }
 
+  async loadSource(artifactKey: string): Promise<string> {
+    const res = await this.client.send(new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: `${artifactKey}/Widget.tsx`,
+    }));
+    if (!res.Body) {
+      throw new Error(`Missing Widget.tsx at ${artifactKey}`);
+    }
+    const buf = await streamToBuffer(Readable.from(res.Body as any));
+    return buf.toString("utf-8");
+  }
+
   async deleteArtifact(artifactKey: string): Promise<void> {
     await Promise.all([
       this.client.send(new DeleteObjectCommand({
         Bucket: this.bucket,
         Key: `${artifactKey}/widget.js`,
-      })).catch(() => {}), // swallow NoSuchKey
+      })).catch(() => {}),
       this.client.send(new DeleteObjectCommand({
         Bucket: this.bucket,
         Key: `${artifactKey}/manifest.json`,
-      })).catch(() => {}), // swallow NoSuchKey
+      })).catch(() => {}),
+      this.client.send(new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: `${artifactKey}/Widget.tsx`,
+      })).catch(() => {}),
     ]);
   }
 }
