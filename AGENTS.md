@@ -10,7 +10,7 @@ This is a widget dashboard system: an LLM agent generates React widgets (Weather
 - **Orchestrator** (NestJS): Redis queue consumer → Argo Workflow dispatch → Workflow status watcher
 - **Shell** (React/Vite): Dashboard UI, polls progress, renders widgets in shadow DOM
 - **Agent image**: pi coding agent + widget skeleton, writes `src/Widget.tsx`
-- **Pipeline** (Argo Workflow): 5 steps (generate → static-qc → build → functional-qc [disabled] → upload), shared PVC, recursive retry loop
+- **Pipeline** (Argo Workflow): 5 steps (generate → static-qc → build → functional-qc [LLM review] → upload), shared PVC, recursive retry loop
 - **Progress shipper** (Go sidecar): tails `/workspace/progress.log`, pushes PROGRESS events to Redis
 
 ## Key Commands
@@ -59,7 +59,7 @@ The agent uses the TNG internal OpenAI-compatible endpoint (`https://chat.model.
 
 ## TODO
 
-- **Re-enable functional-qc step**: the fqc harness has a React rendering issue (separate from the dual-React bug). Needs investigation — the skeleton widget passes fqc locally but the LLM widgets fail with `useState` errors
+- **functional-qc LLM review**: the fqc step now runs a two-stage gate (deterministic Playwright checks + pi coding agent reviewer). The pi reviewer drives a render CLI (`render.mjs`) to inspect the widget, take screenshots, click through interactions, and writes `review.json`. The verdict (`pass`/`changes_required`) gates upload and drives the retry loop. Review is embedded in the functional-qc PROGRESS event.
 - **Workflow GC**: temporarily disabled in `job-watcher.ts` for debugging. Re-enable `deleteWorkflow` after the pipeline is stable
 - **Attempt counter**: the retry loop's `ATTEMPT` env var doesn't seem to increment in the PROGRESS messages (always shows "attempt 1"). Investigate the recursion's parameter passing
 - **Progress deduplication**: the sidecar may push duplicate PROGRESS events if the file is re-read. The `processedPods` set was removed with PodLogWatcher — consider dedup in Redis or the shipper
