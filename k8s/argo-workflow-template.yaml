@@ -91,13 +91,23 @@ spec:
             template: build
             when: "{{steps.static-qc.status}} == Succeeded"
 
+        - - name: functional-qc
+            template: functional-qc
+            arguments:
+              parameters:
+                - name: widget-id
+                  value: "{{inputs.parameters.widget-id}}"
+                - name: prompt
+                  value: "{{inputs.parameters.prompt}}"
+            when: "{{steps.build.status}} == Succeeded"
+
         - - name: upload
             template: upload
             arguments:
               parameters:
                 - name: widget-id
                   value: "{{inputs.parameters.widget-id}}"
-            when: "{{steps.build.status}} == Succeeded"
+            when: "{{steps['functional-qc'].status}} == Succeeded"
 
         - - name: retry-or-done
             template: retry-wrapper
@@ -106,6 +116,7 @@ spec:
               (steps.generate.status != 'Succeeded' ||
               steps['static-qc'].status == 'Failed' || steps['static-qc'].status == 'Error' ||
               steps.build.status == 'Failed' || steps.build.status == 'Error' ||
+              steps['functional-qc'].status == 'Failed' || steps['functional-qc'].status == 'Error' ||
               steps.upload.status == 'Failed' || steps.upload.status == 'Error')}}
             arguments:
               parameters:
@@ -118,7 +129,7 @@ spec:
                 - name: max-attempts
                   value: "{{inputs.parameters.max-attempts}}"
                 - name: error-context
-                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : steps['static-qc'].status != 'Succeeded' && steps['static-qc'].status != '' ? (steps['static-qc'].outputs.result ?? 'static-qc failed') : steps.build.status != 'Succeeded' && steps.build.status != '' ? (steps.build.outputs.result ?? 'build failed') : (steps.upload.outputs.result ?? 'upload failed')}}"
+                  value: "{{= steps.generate.status != 'Succeeded' ? (steps.generate.outputs.result ?? 'generate failed') : steps['static-qc'].status != 'Succeeded' && steps['static-qc'].status != '' ? (steps['static-qc'].outputs.result ?? 'static-qc failed') : steps.build.status != 'Succeeded' && steps.build.status != '' ? (steps.build.outputs.result ?? 'build failed') : steps['functional-qc'].status != 'Succeeded' && steps['functional-qc'].status != '' ? (steps['functional-qc'].outputs.parameters['review-suggestions'] ?? 'functional-qc failed') : (steps.upload.outputs.result ?? 'upload failed')}}"
                 - name: previous-widget
                   value: "{{steps.generate.outputs.parameters.widget-src}}"
 
@@ -246,13 +257,22 @@ spec:
               mountPath: /workspace
 
     - name: functional-qc
+      inputs:
+        parameters:
+          - name: widget-id
+          - name: prompt
       container:
         image: agent-dashboard-fqc:dev
         imagePullPolicy: Never
-        command: ["/bin/bash", "-c"]
-        args:
-          - >-
-            node /fqc/run-tests.mjs /workspace/dist/widget.js /workspace/dist/manifest.json /fqc/harness.html /fqc/mock-sdk.js
+        command: ["/fqc/entrypoint.sh"]
+        env:
+          - name: WIDGET_ID
+            value: "{{inputs.parameters.widget-id}}"
+          - name: PROMPT
+            value: "{{inputs.parameters.prompt}}"
+        envFrom:
+          - secretRef:
+              name: agent-llm-credentials
         resources:
           requests:
             cpu: "1"
@@ -263,6 +283,27 @@ spec:
         volumeMounts:
           - name: workspace
             mountPath: /workspace
+      outputs:
+        parameters:
+          - name: review-suggestions
+            valueFrom:
+              path: /workspace/review.json
+          - name: review-verdict
+            valueFrom:
+              path: /workspace/review.json
+      sidecars:
+        - name: progress-shipper
+          image: progress-shipper:dev
+          imagePullPolicy: Never
+          command: ["/progress-shipper"]
+          env:
+            - name: WIDGET_ID
+              value: "{{workflow.parameters.widget-id}}"
+            - name: VALKEY_URL
+              value: "valkey.agent-dashboard.svc.cluster.local:6379"
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
 
     - name: upload
       inputs:
