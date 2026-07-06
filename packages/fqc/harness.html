@@ -3,13 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <title>fqc harness</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #0f0f17;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .widget-card-shell {
+        background: #1e1e2e;
+        border: 1px solid #313244;
+        border-radius: 12px;
+        overflow: hidden;
+        max-width: 440px;
+        margin: 0 auto;
+      }
+      .widget-card-header {
+        display: flex;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid #313244;
+        font-size: 14px;
+        font-weight: 600;
+        color: #cdd6f4;
+      }
+      .widget-card-body {
+        padding: 16px;
+        min-height: 180px;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div class="widget-card-shell">
+      <header class="widget-card-header">
+        <span>Widget</span>
+      </header>
+      <div class="widget-card-body">
+        <div id="root"></div>
+      </div>
+    </div>
     <script src="/widget.js"></script>
     <script type="module">
-      const { createMockSdk } = await import("/mock-sdk.js");
-      window.AiWidgetBundle.register(createMockSdk());
+      const mockSdk = {
+        weather: {
+          async getCurrent() {
+            return {
+              location: "Test City",
+              temperatureC: 21,
+              windSpeedKmh: 12,
+              weatherCode: 0,
+              observedAt: "2026-01-01T00:00:00Z",
+            };
+          },
+        },
+        persistence: { async get() { return undefined; }, async set() {} },
+        navigate() {},
+        theme: { mode: "light" },
+      };
+      window.AiWidgetBundle.register(mockSdk);
       const el = document.createElement("ai-widget");
       document.getElementById("root").appendChild(el);
     </script>
