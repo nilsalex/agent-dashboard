@@ -161,6 +161,8 @@ async function loadWidgetInHarness(widgetId: string, page: Page): Promise<void> 
 }
 
 test.describe("pipeline end-to-end", () => {
+  test.describe.configure({ mode: "parallel" });
+
   test.beforeAll(async () => {
     const backendOk = await pingBackend();
     const argoOk = argoCrdExists();

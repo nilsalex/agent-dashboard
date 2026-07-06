@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  workers: process.env.CI ? 1 : "75%",
   use: {
     ...devices["Desktop Chrome"],
   },
