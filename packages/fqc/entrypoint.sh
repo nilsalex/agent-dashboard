@@ -41,8 +41,11 @@ EOF
 printf '%s' "${PROMPT}" > /workspace/prompt.txt
 
 # ── 3. Start render server in background ────────────────────────────────────
+# NB: redirect render's stdout/stderr to a file, NOT to the tee pipe — otherwise
+# the render server (and its chromium children) hold the tee pipe open and bash
+# hangs on exit waiting for tee to receive EOF.
 echo "==> Starting render server"
-node /fqc/render.mjs serve &
+node /fqc/render.mjs serve > /tmp/render.log 2>&1 &
 RENDER_PID=$!
 
 # Wait for the control API to be ready
