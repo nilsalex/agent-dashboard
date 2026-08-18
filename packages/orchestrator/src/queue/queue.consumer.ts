@@ -8,6 +8,8 @@ import { JobWatcher } from "../jobs/job-watcher";
 export class QueueConsumer implements OnApplicationBootstrap, OnApplicationShutdown {
   private running = false;
   private loopPromise: Promise<void> | undefined;
+  private readonly maxConcurrency = Number(process.env.MAX_CONCURRENCY ?? "4");
+  private readonly inFlight = new Set<Promise<void>>();
 
   constructor(
     @Inject("REDIS") private readonly redis: Redis,
@@ -33,18 +35,27 @@ export class QueueConsumer implements OnApplicationBootstrap, OnApplicationShutd
   async onApplicationShutdown() {
     this.running = false;
     await this.loopPromise;
+    // Wait for any in-flight widget processing to finish
+    await Promise.allSettled(this.inFlight);
   }
 
   private async dispatchLoop(): Promise<void> {
-    console.log("Queue consumer started, waiting for jobs...");
+    console.log(`Queue consumer started (max concurrency ${this.maxConcurrency}), waiting for jobs...`);
     while (this.running) {
+      // Back off when at capacity so we don't busy-spin on BLPOP
+      if (this.inFlight.size >= this.maxConcurrency) {
+        await Promise.race(this.inFlight).catch(() => {});
+        continue;
+      }
       try {
         // BLPOP with 5s timeout — returns null on timeout, [key, value] on item
         const result = await this.redis.blpop("widget:queue", 5);
         if (!result) continue;
 
         const [, widgetId] = result;
-        await this.processWidget(widgetId);
+        const p = this.processWidget(widgetId);
+        this.inFlight.add(p);
+        p.finally(() => this.inFlight.delete(p));
       } catch (err) {
         console.error("Queue consumer error:", err);
         await new Promise((r) => setTimeout(r, 1000)); // back off on error
