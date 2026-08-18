@@ -5,11 +5,13 @@ exec > >(tee -a /workspace/progress.log) 2>&1
 RENDER_PID=""
 PI_PID=""
 
-# Kill all child processes (render server, pi, chromium) on exit
+# Kill all child processes (render server, pi, chromium) on exit.
+# Use SIGKILL — the render server may hang on SIGTERM waiting for chromium to
+# shut down, which would block bash's exit indefinitely. Don't `wait` — just
+# kill and let bash exit.
 cleanup() {
-  [ -n "$RENDER_PID" ] && kill "$RENDER_PID" 2>/dev/null || true
-  [ -n "$PI_PID" ] && kill "$PI_PID" 2>/dev/null || true
-  wait 2>/dev/null || true
+  [ -n "$RENDER_PID" ] && kill -9 "$RENDER_PID" 2>/dev/null || true
+  [ -n "$PI_PID" ] && kill -9 "$PI_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 
