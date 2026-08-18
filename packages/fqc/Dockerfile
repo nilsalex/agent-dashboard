@@ -23,12 +23,11 @@ COPY e2e/mock-sdk.ts ./mock-sdk.ts
 RUN npm install --ignore-scripts && \
     npx playwright install --with-deps chromium
 
-# Compile mock-sdk.ts to JS (strips type-only import)
-RUN npm install --no-save typescript && node -e " \
-  const ts = require('typescript'); \
+# Strip the type-only import from mock-sdk.ts to produce mock-sdk.js
+RUN node -e " \
   const fs = require('fs'); \
   const src = fs.readFileSync('mock-sdk.ts', 'utf8'); \
-  const out = ts.transpileModule(src, { compilerOptions: { module: 'esnext', target: 'es2022' } }).outputText; \
+  const out = src.replace(/^import type.*\n/m, '').replace(/export function/, 'function').replace(/export /g, ''); \
   fs.writeFileSync('mock-sdk.js', out); \
 "
 
