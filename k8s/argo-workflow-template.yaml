@@ -107,7 +107,7 @@ spec:
               parameters:
                 - name: widget-id
                   value: "{{inputs.parameters.widget-id}}"
-            when: "{{steps['functional-qc'].status}} == Succeeded"
+            when: "{{=steps['functional-qc'].status == 'Succeeded'}}"
 
         - - name: retry-or-done
             template: retry-wrapper
